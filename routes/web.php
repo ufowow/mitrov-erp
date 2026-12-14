@@ -149,6 +149,10 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:products.edit')->name('products.update');
     Route::delete('/products/{product}', [ProductController::class, 'destroy'])
         ->middleware('can:products.edit')->name('products.destroy');
+    // The JSON of one product for the card (the modal of the products and
+    // order screens); the financial fields are cut in the controller.
+    Route::get('/products/{product}', [ProductController::class, 'show'])
+        ->middleware('can:products.view')->name('products.show');
 
     // Orders with statuses (spec §4.3, §8.1). The list is not gated by `can:` —
     // the 'own' scope of orders.view filters it in the controller.

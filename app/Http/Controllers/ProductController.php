@@ -128,6 +128,33 @@ class ProductController extends Controller
     }
 
     /**
+     * The JSON of one product for the card: the presented data plus the
+     * definitions of the custom fields (their labels are needed by the
+     * view mode) and the right to edit.
+     */
+    public function show(Request $request, Product $product): JsonResponse
+    {
+        $tenant = $this->requireTenant();
+        $product->load(['lines.material', 'lines.operation']);
+        $user = $request->user();
+
+        $data = $this->present($product, $user);
+        $data['field_defs'] = CustomFields::defs($tenant, CustomFieldDef::ENTITY_PRODUCT)
+            ->map(fn (CustomFieldDef $def): array => [
+                'key' => $def->key,
+                'label' => $def->label,
+                'type' => $def->type,
+                'options' => $def->options,
+                'required' => (bool) $def->required,
+            ])
+            ->values()
+            ->all();
+        $data['can_edit'] = (bool) $user?->can('products.edit');
+
+        return response()->json(['data' => $data]);
+    }
+
+    /**
      * Recalculation without saving — the markup slider of the product card
      * (spec §8.2, criterion 11.3). Accepts either a saved product
      * (`product_id`) or a draft (the material and operation rows of the

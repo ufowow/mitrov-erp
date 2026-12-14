@@ -57,16 +57,50 @@ class ProductController extends Controller
         return view('products.index', [
             'items' => $products->map(fn (Product $product) => $this->present($product, $user))->all(),
             'editing' => $editing === null ? null : $this->present($editing, $user),
+            // The editor data (the reference books, the custom fields, the rights).
+            ...$this->editorData($this->requireTenant(), $user),
+            'canEdit' => (bool) $user?->can('products.edit'),
+            'createMode' => (bool) $user?->can('products.edit') && $editing === null && $request->boolean('create'),
+        ]);
+    }
+
+    /**
+     * The common data of the product editor: the reference books of the
+     * materials and operations, the definitions of the custom fields, the
+     * calculation settings and the rights to the financial fields — one
+     * source for the screen and for the fragment of the card.
+     *
+     * @return array<string, mixed>
+     */
+    protected function editorData(Tenant $tenant, ?Authenticatable $user): array
+    {
+        return [
             'materials' => Material::query()->orderBy('name')->get(),
             'operations' => Operation::query()->where('is_active', true)->orderBy('name')->get(),
             // The custom fields of the product (spec §4.4).
-            'fieldDefs' => CustomFields::defs($this->requireTenant(), CustomFieldDef::ENTITY_PRODUCT),
-            'canEdit' => (bool) $user?->can('products.edit'),
+            'fieldDefs' => CustomFields::defs($tenant, CustomFieldDef::ENTITY_PRODUCT),
             'canSeeCost' => (bool) $user?->fieldsCostVisible(),
             'canSeeProfit' => (bool) $user?->profitVisible(),
             'lowMarginThreshold' => $this->settings->lowMarginThresholdPercent(),
             'defaultMarkup' => $this->settings->defaultMarkupPercent(),
-            'createMode' => (bool) $user?->can('products.edit') && $editing === null && $request->boolean('create'),
+        ];
+    }
+
+    /**
+     * The fragment of the editor for the card (the modal inserts it on the
+     * client). `$money` is passed explicitly: on the screen it comes from
+     * the @php block of products.index, the fragment is rendered alone.
+     */
+    public function edit(Product $product): View
+    {
+        $tenant = $this->requireTenant();
+        $user = auth()->user();
+        $product->load(['lines.material', 'lines.operation']);
+
+        return view('products._editor', [
+            'product' => $this->present($product, $user),
+            ...$this->editorData($tenant, $user),
+            'money' => fn ($kopecks) => number_format(((int) $kopecks) / 100, 2, ',', ' ').' ₽',
         ]);
     }
 

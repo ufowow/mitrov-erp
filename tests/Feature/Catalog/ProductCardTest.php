@@ -56,6 +56,41 @@ class ProductCardTest extends TestCase
         $this->assertTrue($data['can_edit']);
     }
 
+    public function test_editor_fragment_renders_for_member_with_edit_right(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $manager = $this->addMember($tenant, $this->roleByName($tenant, 'Менеджер'));
+        $material = Material::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Труба 40×40']);
+        $product = Product::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Кресло']);
+        $this->addMaterialLine($product, $material->id, 2);
+
+        foreach ([$owner, $manager] as $user) {
+            $response = $this->actAsMember($user, $tenant)
+                ->get("/products/{$product->id}/edit")
+                ->assertOk()
+                ->assertSee('action="'.route('products.update', $product->id).'"', false)
+                ->assertSee('name="name"', false)
+                ->assertSee('Труба 40×40');
+
+            // Стоимость материалов без права finance.view_cost не видна:
+            // у владельца видна, у менеджера нет.
+            if ($user->is($owner)) {
+                $response->assertSee('Себестоимость');
+            } else {
+                $response->assertDontSee('Себестоимость');
+            }
+        }
+    }
+
+    public function test_editor_fragment_forbidden_without_edit_right(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $product = Product::factory()->create(['tenant_id' => $tenant->id]);
+        $executor = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
+
+        $this->actAsMember($executor, $tenant)->get("/products/{$product->id}/edit")->assertForbidden();
+    }
+
     public function test_worker_and_storekeeper_get_forbidden(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

@@ -153,6 +153,10 @@ Route::middleware('auth')->group(function () {
     // order screens); the financial fields are cut in the controller.
     Route::get('/products/{product}', [ProductController::class, 'show'])
         ->middleware('can:products.view')->name('products.show');
+    // The HTML fragment of the editor for the card: the same _editor partial
+    // as on the screen, rendered for one product.
+    Route::get('/products/{product}/edit', [ProductController::class, 'edit'])
+        ->middleware('can:products.edit')->name('products.edit');
 
     // Orders with statuses (spec §4.3, §8.1). The list is not gated by `can:` —
     // the 'own' scope of orders.view filters it in the controller.

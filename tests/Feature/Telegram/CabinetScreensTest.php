@@ -225,11 +225,12 @@ class CabinetScreensTest extends TestCase
 
         $response = $this->actAsMember($owner, $tenant)->get('/tasks')->assertOk();
 
-        // Two zones of the user (the mobile dropdown and the block near «Профиль»),
-        // no third one — the item does not get into the tenant sections of the sidebar.
+        // Three links to the cabinet (the mobile dropdown, the desktop topbar
+        // dropdown and the block near «Профиль»), no more — the item does not
+        // get into the tenant sections of the sidebar.
         $this->assertSame(
-            2,
-            substr_count((string) $response->getContent(), 'Уведомления'),
+            3,
+            substr_count((string) $response->getContent(), 'href="'.route('notification-prefs.index')),
         );
     }
 }

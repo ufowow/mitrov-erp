@@ -18,8 +18,21 @@
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans bg-surface-app text-ink antialiased">
-        <div class="min-h-screen">
+        {{-- Состояние сайдбара (свернут/развернут) общее для панели и контента:
+             navigation.blade.php связывает ширину панели, здесь — паддинг контента --}}
+        <div class="min-h-screen" x-data="{ nav: sessionStorage.getItem('mitrov.nav') === '1' }">
             @include('layouts.navigation')
+
+            <!-- Верхняя панель (MITROV §5): глобальный поиск и меню пользователя, от 900 px -->
+            <div class="hidden bs:block sticky top-0 z-30 bg-surface-card border-b border-line"
+                 :class="nav ? 'bs:ps-16' : 'bs:ps-64'">
+                <div class="flex items-center gap-4 h-14 px-6">
+                    <x-global-search class="w-full max-w-md" />
+                    <div class="ms-auto flex items-center">
+                        <x-user-menu />
+                    </div>
+                </div>
+            </div>
 
             <!-- Page Heading -->
             @isset($header)
@@ -29,7 +42,7 @@
             @endisset
 
             <!-- Page Content: от 900 px страница сдвинута под боковую панель (bs) -->
-            <main class="bs:pl-64 pb-20 bs:pb-0">
+            <main class="pb-20 bs:pb-0" :class="nav ? 'bs:ps-16' : 'bs:ps-64'">
                 {{ $slot }}
             </main>
         </div>

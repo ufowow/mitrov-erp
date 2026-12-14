@@ -210,7 +210,8 @@ class ReportScreensTest extends TestCase
 
         $response->assertSee(route('reports.index'));
 
-        // The item of the mobile menu «Прибыль» is marked as the current one.
-        $this->assertMatchesRegularExpression('#href="[^"]*reports"[^>]*text-indigo-600#', $response->getContent());
+        // The item of the mobile menu «Прибыль» is marked as the current one
+        // (MITROV §2: the accent of the active item is the brand orange).
+        $this->assertMatchesRegularExpression('#href="[^"]*reports"[^>]*text-brand-orange#', $response->getContent());
     }
 }

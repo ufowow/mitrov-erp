@@ -2,6 +2,7 @@
     // Понятия отрасли (спека §4.4): пользовательское слово показывается как есть,
     // без склонений; запасной вариант — множественное число для пункта меню.
     $navItems = [
+        ['key' => 'home', 'label' => 'Главная', 'href' => route('dashboard'), 'active' => request()->routeIs('dashboard')],
         ['key' => 'orders', 'label' => term('order', 'Заказы'), 'href' => route('orders.index'), 'active' => request()->routeIs('orders.index') || request()->routeIs('orders.show')],
         ['key' => 'tasks', 'label' => 'Задания', 'href' => route('tasks.index'), 'active' => request()->routeIs('tasks.index')],
         ['key' => 'clients', 'label' => 'Клиенты', 'href' => route('clients.index'), 'active' => request()->routeIs('clients.index')],
@@ -24,83 +25,88 @@
 @endphp
 
 <!-- Mobile top bar: до 900 px (спека §8 «Навигация» — боковая панель от 900) -->
-<div class="bs:hidden sticky top-0 z-30 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
-    <div class="flex justify-between h-14 px-4">
-        <div class="flex items-center">
-            <a href="{{ route('dashboard') }}">
-                <x-application-logo class="block h-8 w-auto fill-current text-gray-800 dark:text-gray-200" />
-            </a>
-        </div>
+<div class="bs:hidden sticky top-0 z-30 bg-surface-card border-b border-line">
+    <div class="flex items-center justify-between h-14 px-4">
+        <a href="{{ route('dashboard') }}" class="flex items-center gap-2">
+            <x-application-logo class="h-7 w-8" />
+            <span class="text-base font-bold tracking-tight text-ink">Митров</span>
+        </a>
 
-        <x-dropdown align="right" width="48">
-            <x-slot name="trigger">
-                <button class="inline-flex items-center px-3 py-2 text-sm leading-4 font-medium rounded-md text-gray-500 dark:text-gray-400 bg-white dark:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-300 focus:outline-none transition ease-in-out duration-150">
-                    {{ Auth::user()->name }}
-                    <svg class="fill-current h-4 w-4 ms-1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                        <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                    </svg>
-                </button>
-            </x-slot>
-            <x-slot name="content">
-                <x-dropdown-link :href="route('profile.edit')">
-                    Профиль
-                </x-dropdown-link>
-                {{-- Личный кабинет уведомлений (спека §15.4): личный раздел, не тенантный — рядом с профилем --}}
-                <x-dropdown-link :href="route('notification-prefs.index')">
-                    Уведомления
-                </x-dropdown-link>
-                <x-theme-toggle variant="dropdown" />
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <x-dropdown-link :href="route('logout')"
-                            onclick="event.preventDefault(); this.closest('form').submit();">
-                        Выйти
-                    </x-dropdown-link>
-                </form>
-            </x-slot>
-        </x-dropdown>
+        <div class="flex items-center gap-1">
+            {{-- Поиск (MITROV §5): до 900 px — отдельная страница результата --}}
+            <a href="{{ route('search.index') }}"
+               class="flex items-center justify-center h-9 w-9 rounded-lg text-ink-secondary hover:text-ink hover:bg-surface-hover transition ease-in-out duration-150"
+               aria-label="Поиск">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
+            </a>
+
+            <x-user-menu />
+        </div>
     </div>
 </div>
 
-<!-- Desktop sidebar: включается от 900 px (bs, спека §8 «Навигация»), решение 10 заменено -->
-<aside class="hidden bs:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-white dark:bg-gray-800 border-e border-gray-100 dark:border-gray-700">
-    <div class="h-16 flex items-center px-6 border-b border-gray-100 dark:border-gray-700">
-        <a href="{{ route('dashboard') }}">
-            <x-application-logo class="block h-9 w-auto fill-current text-gray-800 dark:text-gray-200" />
+<!-- Desktop sidebar: включается от 900 px (bs, спека §8 «Навигация»); MITROV §3 — графитовая панель -->
+<aside class="hidden bs:flex fixed inset-y-0 left-0 z-40 flex-col bg-nav-bg"
+       :class="nav ? 'w-16' : 'w-64'">
+    {{-- Логотип (MITROV §14): знак «М», в развёрнутом виде — с подписью --}}
+    <div class="h-16 flex items-center px-4 border-b border-white/10" :class="nav ? 'justify-center' : ''">
+        <a href="{{ route('dashboard') }}" class="flex items-center gap-3">
+            <x-application-logo class="h-8 w-9 shrink-0" />
+            <span class="text-lg font-bold tracking-tight text-white whitespace-nowrap" x-show="!nav">Митров</span>
         </a>
     </div>
 
-    <div class="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+    <div class="flex-1 px-2 py-4 space-y-1 overflow-y-auto overflow-x-hidden">
         @foreach ($navItems as $item)
-            <a href="{{ $item['href'] }}"
-               class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition ease-in-out duration-150
-                      {{ $item['active']
-                          ? 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
-                          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200' }}">
-                <x-nav-icon :name="$item['key']" class="h-5 w-5 shrink-0" />
-                {{ $item['label'] }}
+            <a href="{{ $item['href'] }}" title="{{ $item['label'] }}"
+               class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ease-in-out duration-150
+                      {{ $item['active'] ? 'bg-nav-active text-white' : 'text-nav-text hover:bg-white/5 hover:text-white' }}"
+               :class="nav ? 'justify-center' : ''">
+                <x-nav-icon :name="$item['key']"
+                            class="h-5 w-5 shrink-0 {{ $item['active'] ? 'text-brand-orange' : 'text-nav-muted' }}" />
+                <span class="whitespace-nowrap" x-show="!nav">{{ $item['label'] }}</span>
             </a>
         @endforeach
     </div>
 
-    <div class="px-3 py-4 border-t border-gray-100 dark:border-gray-700">
-        <div class="px-3 pb-2 text-sm">
-            <div class="font-medium text-gray-800 dark:text-gray-200">{{ Auth::user()->name }}</div>
-            <div class="text-gray-500 dark:text-gray-400">{{ Auth::user()->email }}</div>
-        </div>
-        <a href="{{ route('profile.edit') }}"
-           class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200 transition ease-in-out duration-150">
-            <x-nav-icon name="settings" class="h-5 w-5 shrink-0" />
-            Профиль
+    <div class="px-2 py-4 space-y-1 border-t border-white/10">
+        {{-- Свернуть панель: состояние в sessionStorage, паддинг контента связан через Alpine (MITROV §3) --}}
+        <button type="button"
+                @click="nav = ! nav; sessionStorage.setItem('mitrov.nav', nav ? '1' : '0')"
+                title="{{ __('Свернуть панель') }}"
+                class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-nav-text hover:bg-white/5 hover:text-white transition ease-in-out duration-150"
+                :class="nav ? 'justify-center' : ''">
+            <svg x-show="!nav" class="h-5 w-5 shrink-0 text-nav-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M18.75 19.5l-7.5-7.5 7.5-7.5m-6 15L5.25 12l7.5-7.5" />
+            </svg>
+            <svg x-show="nav" x-cloak class="h-5 w-5 shrink-0 text-nav-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 4.5l7.5 7.5-7.5 7.5m-6-15l7.5 7.5-7.5 7.5" />
+            </svg>
+            <span class="whitespace-nowrap" x-show="!nav">{{ __('Свернуть панель') }}</span>
+        </button>
+
+        {{-- Пользователь: в свёрнутом виде — только инициал --}}
+        <a href="{{ route('profile.edit') }}" title="{{ Auth::user()->name }}"
+           class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-nav-text hover:bg-white/5 hover:text-white transition ease-in-out duration-150"
+           :class="nav ? 'justify-center' : ''">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-orange text-sm font-bold text-[#171717]">
+                {{ mb_strtoupper(mb_substr(Auth::user()->name, 0, 1)) }}
+            </span>
+            <span class="min-w-0" x-show="!nav">
+                <span class="block truncate font-medium text-white">{{ Auth::user()->name }}</span>
+                <span class="block truncate text-xs text-nav-muted">{{ Auth::user()->email }}</span>
+            </span>
         </a>
         {{-- Личный кабинет уведомлений (спека §15.4): в блоке пользователя, не в тенантных пунктах сайдбара --}}
-        <a href="{{ route('notification-prefs.index') }}"
-           class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition ease-in-out duration-150
-                  {{ request()->routeIs('notification-prefs.*')
-                      ? 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
-                      : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200' }}">
-            <x-nav-icon name="notifications" class="h-5 w-5 shrink-0" />
-            Уведомления
+        <a href="{{ route('notification-prefs.index') }}" title="{{ __('Уведомления') }}"
+           class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ease-in-out duration-150
+                  {{ request()->routeIs('notification-prefs.*') ? 'bg-nav-active text-white' : 'text-nav-text hover:bg-white/5 hover:text-white' }}"
+           :class="nav ? 'justify-center' : ''">
+            <x-nav-icon name="notifications"
+                        class="h-5 w-5 shrink-0 {{ request()->routeIs('notification-prefs.*') ? 'text-brand-orange' : 'text-nav-muted' }}" />
+            <span class="whitespace-nowrap" x-show="!nav">{{ __('Уведомления') }}</span>
         </a>
         {{-- Тема (спека §8): переключатель светлой/тёмной в личных зонах навигации --}}
         <x-theme-toggle />
@@ -108,25 +114,25 @@
             @csrf
             <a href="{{ route('logout') }}"
                onclick="event.preventDefault(); this.closest('form').submit();"
-               class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-gray-200 transition ease-in-out duration-150">
-                <svg class="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+               title="{{ __('Выйти') }}"
+               class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-nav-text hover:bg-white/5 hover:text-white transition ease-in-out duration-150"
+               :class="nav ? 'justify-center' : ''">
+                <svg class="h-5 w-5 shrink-0 text-nav-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
                 </svg>
-                Выйти
+                <span class="whitespace-nowrap" x-show="!nav">{{ __('Выйти') }}</span>
             </a>
         </form>
     </div>
 </aside>
 
 <!-- Mobile bottom navigation: до 900 px -->
-<nav class="bs:hidden fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700 pb-[env(safe-area-inset-bottom)]">
+<nav class="bs:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-card border-t border-line pb-[env(safe-area-inset-bottom)]">
     <div class="grid grid-cols-5">
         @foreach ($mobileItems as $item)
             <a href="{{ $item['href'] }}"
                class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition ease-in-out duration-150
-                      {{ $item['active']
-                          ? 'text-indigo-600 dark:text-indigo-400'
-                          : 'text-gray-500 dark:text-gray-400' }}">
+                      {{ $item['active'] ? 'text-brand-orange' : 'text-ink-secondary' }}">
                 <x-nav-icon :name="$item['key']" class="h-6 w-6" />
                 {{ $item['label'] }}
             </a>

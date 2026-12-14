@@ -12,6 +12,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\TaskController;
@@ -43,6 +44,10 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/tenant/select', [TenantController::class, 'select'])->name('tenant.select');
     Route::post('/tenant/switch/{tenant}', [TenantController::class, 'switch'])->name('tenant.switch');
+
+    // Global search (MITROV §5): the groups are cut by the view rights
+    // inside the controller, the route itself is only for the members.
+    Route::get('/search', [SearchController::class, 'index'])->name('search.index');
 
     // Roles and permissions (spec §6).
     Route::get('/roles', [RoleController::class, 'index'])

@@ -23,20 +23,26 @@
         <div class="min-h-screen" x-data="{ nav: sessionStorage.getItem('mitrov.nav') === '1' }">
             @include('layouts.navigation')
 
-            <!-- Верхняя панель (MITROV §5): глобальный поиск и меню пользователя, от 900 px -->
+            <!-- Верхняя панель (MITROV §5): поиск слева, заголовок экрана по центру, меню пользователя справа; от 900 px -->
             <div class="hidden bs:block sticky top-0 z-30 bg-surface-card border-b border-line"
                  :class="nav ? 'bs:ps-16' : 'bs:ps-64'">
-                <div class="flex items-center gap-4 h-14 px-6">
+                <div class="relative flex items-center gap-4 h-14 px-6">
                     <x-global-search class="w-full max-w-md" />
+                    {{-- Заголовок экрана (x-slot «header») — по центру, всегда виден под панелью --}}
+                    @isset($header)
+                        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
+                            {{ $header }}
+                        </div>
+                    @endisset
                     <div class="ms-auto flex items-center">
                         <x-user-menu />
                     </div>
                 </div>
             </div>
 
-            <!-- Page Heading -->
+            <!-- Page Heading: до 900 px заголовок остаётся над контентом -->
             @isset($header)
-                <header class="max-w-7xl mx-auto pt-6 pb-2 px-4 sm:px-6">
+                <header class="bs:hidden max-w-7xl mx-auto pt-6 pb-2 px-4 sm:px-6">
                     {{ $header }}
                 </header>
             @endisset

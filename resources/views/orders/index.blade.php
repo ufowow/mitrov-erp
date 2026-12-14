@@ -290,28 +290,83 @@
                     @endif
                 </div>
 
-                {{-- Доска по статусам — на компьютере от 900 px (спека §8.1); колонки скроллятся горизонтально --}}
-                <div class="hidden bs:block" data-order-board>
+                {{-- Доска по статусам — на компьютере от 900 px (спека §8.1); колонки скроллятся горизонтально.
+                     Смена статуса перетаскиванием: нативный drag-n-drop без зависимостей, сброс уходит
+                     на POST orders.status; при ошибке карточка возвращается в свою колонку. --}}
+                <div class="hidden bs:block" data-order-board
+                     x-data="{
+                        dragId: null,
+                        over: null,
+                        error: '',
+                        bump(column, delta) {
+                            const el = column.querySelector('[data-board-count]');
+                            if (el) el.textContent = String((parseInt(el.textContent, 10) || 0) + delta);
+                        },
+                        async drop(evt) {
+                            const card = this.$root.querySelector('[data-board-card="' + this.dragId + '"]');
+                            const target = evt.currentTarget;
+                            const source = card ? card.closest('[data-board-column]') : null;
+                            this.dragId = null;
+                            this.over = null;
+                            if (!card || target === source) return;
+                            const list = target.querySelector('[data-board-cards]');
+                            const home = source.querySelector('[data-board-cards]');
+                            list.appendChild(card);
+                            this.bump(target, 1);
+                            this.bump(source, -1);
+                            try {
+                                const res = await fetch('/orders/' + card.dataset.boardCard + '/status', {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Accept': 'application/json',
+                                        'X-CSRF-TOKEN': document.head.querySelector('meta[name=csrf-token]').content,
+                                    },
+                                    body: JSON.stringify({ status_id: Number(target.dataset.statusId) }),
+                                });
+                                if (!res.ok) throw new Error();
+                                this.error = '';
+                            } catch {
+                                home.appendChild(card);
+                                this.bump(target, -1);
+                                this.bump(source, 1);
+                                this.error = @js(__('Не удалось сменить статус. Обновите страницу и попробуйте ещё раз.'));
+                            }
+                        },
+                     }">
                     @if (empty($orders))
                         <p class="mt-4 text-sm text-ink-secondary">{{ __('Заказов пока нет') }}</p>
                     @else
+                        {{-- Ошибка смены статуса: страница не перезагружается, сообщаем здесь --}}
+                        <p x-show="error" x-text="error" x-cloak class="mt-4 text-sm text-status-danger"></p>
+
                         <div class="mt-4 flex items-start gap-3 overflow-x-auto pb-2">
                             @foreach ($board as $column)
                                 @php($color = $column['status']->color ?? '#9ca3af')
                                 <div class="w-64 shrink-0 rounded-lg border border-line bg-surface-hover bg-surface-card/50"
-                                     data-board-column="{{ $column['status']->key }}">
+                                     data-board-column="{{ $column['status']->key }}"
+                                     data-status-id="{{ $column['status']->id }}"
+                                     @dragover.prevent="over = {{ $column['status']->id }}"
+                                     @dragleave="over === {{ $column['status']->id }} ? over = null : null"
+                                     @drop.prevent="drop($event)"
+                                     :class="over === {{ $column['status']->id }} ? 'ring-2 ring-brand' : ''">
                                     {{-- Акцент колонки — цвет статуса (решение 50): альфа-фон и текст того же цвета --}}
                                     <div class="flex items-center justify-between gap-2 rounded-t-lg px-3 py-2 text-sm font-medium"
                                          style="background-color: {{ $color }}1a; color: {{ $color }};">
                                         <span class="truncate">{{ $column['status']->name }}</span>
-                                        <span class="shrink-0 rounded-full bg-white/60 px-2 py-0.5 text-xs bg-surface-app/60">{{ count($column['rows']) }}</span>
+                                        <span data-board-count class="shrink-0 rounded-full bg-white/60 px-2 py-0.5 text-xs bg-surface-app/60">{{ count($column['rows']) }}</span>
                                     </div>
 
-                                    <div class="space-y-2 p-2">
+                                    <div class="space-y-2 p-2" data-board-cards>
                                         @forelse ($column['rows'] as $row)
                                             @php($overdue = $row['due_date'] !== null && $row['due_date'] < $today)
                                             <a href="{{ route('orders.show', $row['id']) }}"
-                                               class="block rounded-md border border-line bg-surface-card p-3 hover:border-brand  transition ease-in-out duration-150">
+                                               @if ($row['can_change_status'])
+                                                   draggable="true"
+                                                   data-board-card="{{ $row['id'] }}"
+                                                   @dragstart="dragId = {{ $row['id'] }}"
+                                               @endif
+                                               class="block rounded-md border border-line bg-surface-card p-3 hover:border-brand transition ease-in-out duration-150{{ $row['can_change_status'] ? ' cursor-grab' : '' }}">
                                                 <div class="flex items-center justify-between gap-2">
                                                     <span class="truncate font-medium text-brand-orange">
                                                         {{ $orderTerm }} {{ $row['number'] }}

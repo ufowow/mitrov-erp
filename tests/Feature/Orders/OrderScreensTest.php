@@ -397,6 +397,35 @@ class OrderScreensTest extends TestCase
             ->assertDontSee('5 750,00');
     }
 
+    public function test_board_cards_are_draggable_with_the_change_status_right(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            ->assertSee('data-board-card="'.$order->id.'"', false)
+            ->assertSee('draggable="true"', false)
+            ->assertSee('data-status-id', false);
+    }
+
+    public function test_board_card_without_the_change_status_right_is_not_draggable(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+        // Кладовщик видит все заказы, но смены статуса ему не дано (спека §6.2).
+        $keeper = $this->addMember($tenant, $this->roleByName($tenant, 'Кладовщик'));
+
+        $this->actAsMember($keeper, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            ->assertSee($order->number)
+            ->assertDontSee('draggable="true"', false);
+    }
+
     public function test_theme_toggle_is_rendered_in_navigation(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

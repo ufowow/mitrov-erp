@@ -301,7 +301,10 @@ class OrderController extends Controller
     protected function listView(Request $request, ?Authenticatable $user, Collection $orders): array
     {
         $canPrices = $this->seesOrderPrices($user);
-        $rows = $orders->map(fn (Order $order) => $this->presentOrder($order, $user))->all();
+        $rows = $orders->map(fn (Order $order) => $this->presentOrder($order, $user) + [
+            // Карточка доски таскается только с правом смены статуса (спека §6.2).
+            'can_change_status' => (bool) $user?->can('orders.change_status', $order),
+        ])->all();
         $statuses = $this->requireTenant()->orderStatuses()->orderBy('position')->get();
 
         return [

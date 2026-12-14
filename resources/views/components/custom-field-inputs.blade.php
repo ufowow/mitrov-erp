@@ -46,7 +46,9 @@
                 @endif
             @endif
 
-            <x-input-error :messages="$errors->get('custom_fields.'.$def->key)" class="mt-2" />
+            <div data-error-for="custom_fields.{{ $def->key }}" class="mt-2">
+                <x-input-error :messages="$errors->get('custom_fields.'.$def->key)" />
+            </div>
         </div>
     @endforeach
 </div>

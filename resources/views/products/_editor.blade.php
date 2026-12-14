@@ -113,11 +113,13 @@
             {{ $isCreate ? __('Новое').' '.mb_lcfirst($productTerm) : $product['name'] }}
         </h3>
 
+        {{-- Редактор встречается вне экрана изделий только внутри карточки:
+             «Закрыть» сворачивает форму обратно в просмотр, не уводя со страницы. --}}
         @if (! $isCreate)
-            <a href="{{ route('products.index') }}"
-               class="text-sm text-ink-secondary hover:text-ink underline">
+            <button type="button" @click="$dispatch('close-product-editor')"
+                    class="text-sm text-ink-secondary hover:text-ink underline">
                 {{ __('Закрыть') }}
-            </a>
+            </button>
         @endif
     </div>
 
@@ -134,7 +136,9 @@
                     <x-input-label for="product-name" :value="__('Название')" />
                     <x-text-input id="product-name" name="name" class="block mt-1 w-full"
                                   :value="old('name', $product['name'] ?? '')" required autofocus autocomplete="off" />
-                    <x-input-error :messages="$errors->get('name')" class="mt-2" />
+                    <div data-error-for="name" class="mt-2">
+                        <x-input-error :messages="$errors->get('name')" />
+                    </div>
                 </div>
 
                 <div>
@@ -157,7 +161,9 @@
                                @change="photoPreview = $event.target.files[0] ? URL.createObjectURL($event.target.files[0]) : null"
                                class="block w-full text-sm text-ink-secondary file:mr-3 file:rounded-md file:border-0 file:bg-surface-hover file:bg-surface-card file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink hover:file:bg-surface-hover" />
                     </div>
-                    <x-input-error :messages="$errors->get('photo')" class="mt-2" />
+                    <div data-error-for="photo" class="mt-2">
+                        <x-input-error :messages="$errors->get('photo')" />
+                    </div>
                 </div>
 
                 <div>
@@ -172,7 +178,9 @@
                     <div x-show="descOpen" x-cloak class="mt-2">
                         <textarea id="product-description" name="description" rows="3"
                                   class="block w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">{{ old('description', $product['description'] ?? '') }}</textarea>
-                        <x-input-error :messages="$errors->get('description')" class="mt-2" />
+                        <div data-error-for="description" class="mt-2">
+                            <x-input-error :messages="$errors->get('description')" />
+                        </div>
                     </div>
                 </div>
 
@@ -216,7 +224,9 @@
                             class="mt-3 text-sm font-medium text-brand-orange hover:text-brand-orange-hover">
                         + {{ __('Добавить материал') }}
                     </button>
-                    <x-input-error :messages="$errors->get('materials')" class="mt-2" />
+                    <div data-error-for="materials" class="mt-2">
+                        <x-input-error :messages="$errors->get('materials')" />
+                    </div>
                 </div>
 
                 <div>
@@ -250,7 +260,9 @@
                     <p class="mt-1 text-xs text-ink-secondary">
                         {{ __('Часы работы — операция «:work», цена по умолчанию равна ставке часа мастерской.', ['work' => $workTerm]) }}
                     </p>
-                    <x-input-error :messages="$errors->get('operations')" class="mt-2" />
+                    <div data-error-for="operations" class="mt-2">
+                        <x-input-error :messages="$errors->get('operations')" />
+                    </div>
                 </div>
 
                 <div class="rounded-lg border border-line p-4">
@@ -279,7 +291,9 @@
                         <input id="product-markup" type="range" name="markup_percent" min="0" max="100" step="1"
                                x-model.number="markup" @input.debounce.100ms="recalc()" @change="recalc()"
                                class="mt-2 w-full accent-brand-orange" />
-                        <x-input-error :messages="$errors->get('markup_percent')" class="mt-2" />
+                        <div data-error-for="markup_percent" class="mt-2">
+                            <x-input-error :messages="$errors->get('markup_percent')" />
+                        </div>
                     </div>
 
                     <div x-show="priceMode === 'fixed'" x-cloak class="mt-3">
@@ -288,7 +302,9 @@
                                       x-model.number="fixedRub" class="block mt-1 w-40" />
                         {{-- в БД цена хранится копейками --}}
                         <input type="hidden" name="fixed_price" :value="Math.round((Number(fixedRub) || 0) * 100)">
-                        <x-input-error :messages="$errors->get('fixed_price')" class="mt-2" />
+                        <div data-error-for="fixed_price" class="mt-2">
+                            <x-input-error :messages="$errors->get('fixed_price')" />
+                        </div>
                     </div>
 
                     <dl class="mt-4 space-y-2 text-sm">

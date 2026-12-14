@@ -82,6 +82,22 @@ class ProductCardTest extends TestCase
         }
     }
 
+    public function test_editor_fragment_has_error_slots_and_close_event(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $product = Product::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Кресло']);
+
+        $this->actAsMember($owner, $tenant)
+            ->get("/products/{$product->id}/edit")
+            ->assertOk()
+            // Точки вставки ошибок валидации для AJAX-сохранения карточки.
+            ->assertSee('data-error-for="name"', false)
+            ->assertSee('data-error-for="materials"', false)
+            ->assertSee('data-error-for="operations"', false)
+            // «Закрыть» в карточке не уводит со страницы — диспатчит событие.
+            ->assertSee('close-product-editor', false);
+    }
+
     public function test_editor_fragment_forbidden_without_edit_right(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

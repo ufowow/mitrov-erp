@@ -2,11 +2,17 @@
 
 namespace Tests\Feature\Orders;
 
+use App\Models\Client;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesOrders;
 use Tests\Concerns\CreatesWorkspace;
 use Tests\TestCase;
 
+/**
+ * The re-render of the orders screen after the invalid submission: the screen
+ * opens with the panel and the errors, and the messages are human-readable —
+ * no technical keys like «items.0.product_id» (spec §8.1).
+ */
 class OrderValidationErrorRenderTest extends TestCase
 {
     use CreatesOrders, CreatesWorkspace, RefreshDatabase;
@@ -25,7 +31,9 @@ class OrderValidationErrorRenderTest extends TestCase
 
         $this->actAsMember($owner, $tenant)
             ->get('/orders')
-            ->assertOk();
+            ->assertOk()
+            ->assertSee('Выберите клиента.')
+            ->assertDontSee('items.0.product_id');
     }
 
     public function test_invalid_items_re_renders_the_screen(): void
@@ -34,13 +42,16 @@ class OrderValidationErrorRenderTest extends TestCase
 
         $this->actAsMember($owner, $tenant)
             ->post('/orders', [
-                'client_id' => \App\Models\Client::factory()->create(['tenant_id' => $tenant->id])->id,
+                'client_id' => Client::factory()->create(['tenant_id' => $tenant->id])->id,
                 'items' => [['product_id' => '', 'qty' => '1']],
             ], ['referer' => route('orders.index')])
             ->assertSessionHasErrors();
 
         $this->actAsMember($owner, $tenant)
             ->get('/orders')
-            ->assertOk();
+            ->assertOk()
+            // Человеческая формулировка вместо «The items.0.product_id field is required.»
+            ->assertSee('Выберите изделие в позиции.')
+            ->assertDontSee('items.0');
     }
 }

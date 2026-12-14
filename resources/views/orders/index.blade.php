@@ -125,6 +125,9 @@
 
                             <h4 class="font-medium text-ink">{{ __('Новый') }} {{ mb_lcfirst($orderTerm) }}</h4>
 
+                            {{-- Проблемы мастерской (нет статусов) не привязаны к полю формы --}}
+                            <x-input-error :messages="$errors->get('status_id')" class="mt-2" />
+
                             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                                 <div>
                                     <x-input-label for="order-client" :value="__('Клиент')" />

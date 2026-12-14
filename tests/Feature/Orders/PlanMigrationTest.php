@@ -22,9 +22,10 @@ class PlanMigrationTest extends TestCase
     {
         // Back to the schema before this stage: `cost_snapshot` on the
         // positions, no `order_cost_facts`/`price_changes`, no `unit_cost`.
-        // Step 7: the five migrations of the stage 6.5 and the three of the
-        // stage 7 (custom field defs, assets, orders.asset_id).
-        Artisan::call('migrate:rollback', ['--step' => 8]);
+        // The five migrations of the stage 6.5, the three of the stage 7
+        // (custom field defs, assets, orders.asset_id) and the statuses
+        // backfill for the legacy tenants (its down is a no-op).
+        Artisan::call('migrate:rollback', ['--step' => 9]);
 
         $this->assertTrue(Schema::hasColumn('order_items', 'cost_snapshot'));
         $this->assertFalse(Schema::hasTable('order_cost_facts'));
@@ -140,7 +141,8 @@ class PlanMigrationTest extends TestCase
         // The window of the stage 6.5 rollback: see the comment in the first test.
         Artisan::call('migrate:rollback', ['--step' => 8]);
         Artisan::call('migrate');
-        Artisan::call('migrate:rollback', ['--step' => 8]);
+        // The same window as above: 6.5 + stage 7 + the statuses backfill.
+        Artisan::call('migrate:rollback', ['--step' => 9]);
 
         // The snapshot is back, filled from the plan (the closest equivalent).
         $this->assertTrue(Schema::hasColumn('order_items', 'cost_snapshot'));

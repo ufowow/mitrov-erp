@@ -248,7 +248,11 @@ class OrderController extends Controller
             'due_date' => ['nullable', 'date'],
             'note' => ['nullable', 'string', 'max:5000'],
             'assignee_id' => ['nullable', Rule::exists('memberships', 'user_id')->where('tenant_id', $tenant->id)],
-        ] + CustomFields::rules($tenant, CustomFieldDef::ENTITY_ORDER));
+        ] + CustomFields::rules($tenant, CustomFieldDef::ENTITY_ORDER), [], [
+            // The messages of the items say «Выберите :attribute…» — the word
+            // comes from the terminology of the workspace (spec §4.4).
+            'items.*.product_id' => mb_strtolower($tenant->term('product', 'Изделие')),
+        ]);
     }
 
     /**

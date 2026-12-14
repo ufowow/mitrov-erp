@@ -298,20 +298,42 @@
                         dragId: null,
                         over: null,
                         error: '',
+                        emptyHtml: '<div data-board-empty class=\'rounded-md border border-dashed border-line py-6 text-center text-xs text-ink-secondary\'>' + @js(__('Пусто')) + '</div>',
                         bump(column, delta) {
                             const el = column.querySelector('[data-board-count]');
                             if (el) el.textContent = String((parseInt(el.textContent, 10) || 0) + delta);
                         },
+                        hideEmpty(column) {
+                            const el = column.querySelector('[data-board-empty]');
+                            if (el) el.remove();
+                        },
+                        showEmpty(column) {
+                            const list = column.querySelector('[data-board-cards]');
+                            if (! list.querySelector('[data-board-card]') && ! list.querySelector('[data-board-empty]')) {
+                                list.insertAdjacentHTML('beforeend', this.emptyHtml);
+                            }
+                        },
+                        // Подсветка гаснет только когда курсор покинул колонку целиком:
+                        // dragleave стреляет и при входе на карточку-ребёнка.
+                        leave(evt) {
+                            const column = evt.currentTarget;
+                            if (evt.relatedTarget && column.contains(evt.relatedTarget)) return;
+                            this.over = null;
+                        },
                         async drop(evt) {
-                            const card = this.$root.querySelector('[data-board-card="' + this.dragId + '"]');
                             const target = evt.currentTarget;
-                            const source = card ? card.closest('[data-board-column]') : null;
+                            const dragId = this.dragId;
                             this.dragId = null;
                             this.over = null;
+                            // Селектор с кавычками: id числовой, неквадотированное значение не валидно в CSS
+                            const card = dragId === null ? null : this.$root.querySelector('[data-board-card=\'' + dragId + '\']');
+                            const source = card ? card.closest('[data-board-column]') : null;
                             if (!card || target === source) return;
                             const list = target.querySelector('[data-board-cards]');
                             const home = source.querySelector('[data-board-cards]');
                             list.appendChild(card);
+                            this.hideEmpty(target);
+                            this.showEmpty(source);
                             this.bump(target, 1);
                             this.bump(source, -1);
                             try {
@@ -328,6 +350,8 @@
                                 this.error = '';
                             } catch {
                                 home.appendChild(card);
+                                this.hideEmpty(source);
+                                this.showEmpty(target);
                                 this.bump(target, -1);
                                 this.bump(source, 1);
                                 this.error = @js(__('Не удалось сменить статус. Обновите страницу и попробуйте ещё раз.'));
@@ -343,13 +367,13 @@
                         <div class="mt-4 flex items-start gap-3 overflow-x-auto pb-2">
                             @foreach ($board as $column)
                                 @php($color = $column['status']->color ?? '#9ca3af')
-                                <div class="w-64 shrink-0 rounded-lg border border-line bg-surface-hover bg-surface-card/50"
+                                <div class="w-64 shrink-0 rounded-lg border border-line bg-surface-hover bg-surface-card/50 transition-shadow duration-150"
                                      data-board-column="{{ $column['status']->key }}"
                                      data-status-id="{{ $column['status']->id }}"
                                      @dragover.prevent="over = {{ $column['status']->id }}"
-                                     @dragleave="over === {{ $column['status']->id }} ? over = null : null"
+                                     @dragleave="leave($event)"
                                      @drop.prevent="drop($event)"
-                                     :class="over === {{ $column['status']->id }} ? 'ring-2 ring-brand' : ''">
+                                     :class="over === {{ $column['status']->id }} ? 'shadow-[0_0_0_1px_rgb(var(--c-brand)/0.45),0_0_20px_rgb(var(--c-brand)/0.28)]' : ''">
                                     {{-- Акцент колонки — цвет статуса (решение 50): альфа-фон и текст того же цвета --}}
                                     <div class="flex items-center justify-between gap-2 rounded-t-lg px-3 py-2 text-sm font-medium"
                                          style="background-color: {{ $color }}1a; color: {{ $color }};">
@@ -409,8 +433,8 @@
                                                 @endif
                                             </a>
                                         @empty
-                                            {{-- Пустая колонка — тонкий плейсхолдер --}}
-                                            <div class="rounded-md border border-dashed border-line py-6 text-center text-xs text-ink-secondary">
+                                            {{-- Пустая колонка — тонкий плейсхолдер; при перетаскивании убирается и переносится скриптом доски --}}
+                                            <div data-board-empty class="rounded-md border border-dashed border-line py-6 text-center text-xs text-ink-secondary">
                                                 {{ __('Пусто') }}
                                             </div>
                                         @endforelse

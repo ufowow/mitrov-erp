@@ -21,7 +21,7 @@
             <x-brand-horizontal />
 
             <p class="max-w-md text-center text-sm text-ink-secondary">
-                {{ __('Учёт заказов, склада и прибыли мебельного производства — в одном окне.') }}
+                {{ __('Учёт заказов, склада и прибыли — в одном окне.') }}
             </p>
 
             <div class="flex items-center gap-3">

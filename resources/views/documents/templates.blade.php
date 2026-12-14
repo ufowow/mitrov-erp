@@ -1,12 +1,12 @@
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+            <h2 class="font-semibold text-xl text-ink leading-tight">
                 {{ __('Шаблоны документов') }}
             </h2>
 
             <a href="{{ route('documents.index') }}"
-               class="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 underline">
+               class="text-sm text-ink-secondary hover:text-ink underline">
                 {{ __('К документам') }}
             </a>
         </div>
@@ -16,24 +16,24 @@
         // $editing — шаблон, открытый через ?edit=ID (паттерн экрана «Склад»).
         // После ошибки валидации панель создания снова открыта, чтобы были видны ошибки и старый ввод.
         $creating = $canEdit && $editing === null && old('name') !== null && $errors->any();
-        $linkButtonClass = 'inline-flex items-center px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-500 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-widest shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition ease-in-out duration-150';
+        $linkButtonClass = 'inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150';
         $typeBadge = [
-            'invoice' => 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200',
-            'act' => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200',
+            'invoice' => 'bg-brand-tint text-brand-orange bg-brand-tint text-brand-orange',
+            'act' => 'bg-status-success/10 text-status-success bg-status-success/10 text-status-success',
         ];
     @endphp
 
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6" x-data="{ creating: @js($creating) }">
             @if (session('success'))
-                <div class="p-4 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded-lg">
+                <div class="p-4 bg-status-success/10 text-status-success rounded-lg">
                     {{ session('success') }}
                 </div>
             @endif
 
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Шаблоны') }}</h3>
+                    <h3 class="font-semibold text-lg text-ink">{{ __('Шаблоны') }}</h3>
 
                     @if ($canEdit && $editing === null)
                         <x-primary-button type="button" x-show="! creating" @click="creating = true">
@@ -43,7 +43,7 @@
                 </div>
 
                 @if (! $canEdit)
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    <p class="mt-2 text-sm text-ink-secondary">
                         {{ __('Правка шаблонов недоступна: нужна генерация документов.') }}
                     </p>
                 @endif
@@ -59,28 +59,28 @@
                 @endif
 
                 @if ($templates->isEmpty())
-                    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('Шаблонов пока нет') }}</p>
+                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Шаблонов пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+                    <ul class="mt-4 divide-y divide-line">
                         @foreach ($templates as $template)
                             <li class="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ $template->name }}</span>
+                                        <span class="font-medium text-ink">{{ $template->name }}</span>
 
-                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap {{ $typeBadge[$template->type] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300' }}">
+                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap {{ $typeBadge[$template->type] ?? 'bg-surface-hover text-ink bg-surface-hover text-ink' }}">
                                             {{ $types[$template->type] ?? $template->type }}
                                         </span>
 
                                         @if ($template->is_default)
-                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300">
+                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-hover text-ink bg-surface-hover text-ink">
                                                 {{ __('по умолчанию') }}
                                             </span>
                                         @endif
                                     </div>
 
                                     {{-- Короткая подсказка о содержимом: теги убираются, остаётся текст --}}
-                                    <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400 truncate">
+                                    <div class="mt-0.5 text-xs text-ink-secondary truncate">
                                         {{ mb_strimwidth(strip_tags($template->body), 0, 90, '…') }}
                                     </div>
                                 </div>

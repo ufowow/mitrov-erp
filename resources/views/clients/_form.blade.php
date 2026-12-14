@@ -3,15 +3,15 @@
     $isCreate = $client === null;
 @endphp
 
-<div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
+<div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
     <div class="flex items-start justify-between gap-3">
-        <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">
+        <h3 class="font-semibold text-lg text-ink">
             {{ $isCreate ? __('Новый клиент') : $client->name }}
         </h3>
 
         @if (! $isCreate)
             <a href="{{ route('clients.index') }}"
-               class="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 underline">
+               class="text-sm text-ink-secondary hover:text-ink underline">
                 {{ __('Закрыть') }}
             </a>
         @endif
@@ -48,15 +48,15 @@
             <div class="sm:col-span-2">
                 <x-input-label for="client-note" :value="__('Заметка')" />
                 <textarea id="client-note" name="note" rows="2"
-                          class="block mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">{{ old('note', $client?->note) }}</textarea>
+                          class="block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">{{ old('note', $client?->note) }}</textarea>
                 <x-input-error :messages="$errors->get('note')" class="mt-2" />
             </div>
         </div>
 
         {{-- Свои поля клиента (спека §4.4) --}}
         @if ($fieldDefs->isNotEmpty())
-            <div class="mt-4 border-t border-gray-100 dark:border-gray-700 pt-4">
-                <h4 class="text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('Свои поля') }}</h4>
+            <div class="mt-4 border-t border-line pt-4">
+                <h4 class="text-sm font-semibold text-ink-secondary">{{ __('Свои поля') }}</h4>
                 <div class="mt-3 grid gap-4 sm:grid-cols-2">
                     <x-custom-field-inputs :defs="$fieldDefs" :values="$client?->custom_fields ?? []" />
                 </div>

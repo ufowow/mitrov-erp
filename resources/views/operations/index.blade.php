@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+        <h2 class="font-semibold text-xl text-ink leading-tight">
             {{ __('Операции') }}
         </h2>
     </x-slot>
@@ -14,26 +14,26 @@
         // $editing — операция, открытая через ?edit=ID. После ошибки валидации панель
         // создания снова открыта, чтобы были видны ошибки и старый ввод.
         $creating = $editing === null && old('name') !== null && $errors->any();
-        $linkButtonClass = 'inline-flex items-center px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-500 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-widest shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition ease-in-out duration-150';
+        $linkButtonClass = 'inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150';
     @endphp
 
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6" x-data="{ creating: @js($creating) }">
             @if (session('success'))
-                <div class="p-4 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded-lg">
+                <div class="p-4 bg-status-success/10 text-status-success rounded-lg">
                     {{ session('success') }}
                 </div>
             @endif
 
             @if ($errors->any())
-                <div class="p-4 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 rounded-lg">
+                <div class="p-4 bg-status-danger/10 text-status-danger rounded-lg">
                     {{ $errors->first() }}
                 </div>
             @endif
 
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <div class="flex items-center justify-between gap-3">
-                    <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Операции мастерской') }}</h3>
+                    <h3 class="font-semibold text-lg text-ink">{{ __('Операции мастерской') }}</h3>
 
                     @if ($nomenclature && $editing === null)
                         <x-primary-button type="button" x-show="! creating" @click="creating = true">
@@ -43,7 +43,7 @@
                 </div>
 
                 @if ($canEdit && ! $canSeeCost)
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                    <p class="mt-2 text-sm text-ink-secondary">
                         {{ __('Добавление и изменение операций скрыто: цены операций вам не видны.') }}
                     </p>
                 @endif
@@ -57,27 +57,27 @@
                 @endif
 
                 @if ($operations->isEmpty())
-                    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('Операций пока нет') }}</p>
+                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Операций пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+                    <ul class="mt-4 divide-y divide-line">
                         @foreach ($operations as $operation)
                             <li class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ $operation->name }}</span>
+                                        <span class="font-medium text-ink">{{ $operation->name }}</span>
 
                                         @if ($operation->is_system)
-                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">
+                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-brand-tint text-brand-orange bg-brand-tint text-brand-orange">
                                                 {{ __('системная') }}
                                             </span>
                                         @elseif ($operation->kind === 'external')
-                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-status-warning/10 text-status-warning bg-status-warning/10 text-status-warning">
                                                 {{ __('подрядчик') }}
                                             </span>
                                         @endif
                                     </div>
 
-                                    <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    <div class="mt-1 text-xs text-ink-secondary">
                                         {{ __('за') }} {{ $operation->unit }}
                                         @if ($operation->note)
                                             · {{ $operation->note }}
@@ -87,7 +87,7 @@
 
                                 <div class="flex flex-wrap items-center gap-2">
                                     @if ($canSeeCost)
-                                        <span class="text-sm text-gray-700 dark:text-gray-300">{{ $money($operation->price) }}</span>
+                                        <span class="text-sm text-ink">{{ $money($operation->price) }}</span>
                                     @endif
 
                                     @if ($nomenclature)

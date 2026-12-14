@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+        <h2 class="font-semibold text-xl text-ink leading-tight">
             {{ term('product', 'Изделия') }}
         </h2>
     </x-slot>
@@ -13,13 +13,13 @@
         $creating = $createMode || ($editing === null && old('name') !== null && $errors->any());
         // Понятие отрасли (спека §4.4).
         $productTerm = term('product', 'Изделие');
-        $linkButtonClass = 'inline-flex items-center px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-500 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-widest shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition ease-in-out duration-150';
+        $linkButtonClass = 'inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150';
     @endphp
 
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
             @if (session('success'))
-                <div class="p-4 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded-lg">
+                <div class="p-4 bg-status-success/10 text-status-success rounded-lg">
                     {{ session('success') }}
                 </div>
             @endif
@@ -30,9 +30,9 @@
                 @include('products._editor', ['product' => null, 'fieldDefs' => $fieldDefs])
             @endif
 
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <div class="flex items-center justify-between gap-3">
-                    <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">
+                    <h3 class="font-semibold text-lg text-ink">
                         {{ term('product', 'Изделия') }} {{ __('мастерской') }}
                     </h3>
 
@@ -44,24 +44,24 @@
                 </div>
 
                 @if (empty($items))
-                    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('Изделий пока нет') }}</p>
+                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Изделий пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+                    <ul class="mt-4 divide-y divide-line">
                         @foreach ($items as $item)
                             <li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
                                 <div class="flex min-w-0 items-center gap-3">
                                     @if ($item['photo_url'])
                                         <img src="{{ $item['photo_url'] }}" alt="{{ $item['name'] }}"
-                                             class="h-12 w-12 shrink-0 rounded-md border border-gray-200 dark:border-gray-700 object-cover" />
+                                             class="h-12 w-12 shrink-0 rounded-md border border-line object-cover" />
                                     @else
-                                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-dashed border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-400">
+                                        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-dashed border-line-input bg-surface-hover bg-surface-card text-ink-secondary">
                                             <x-nav-icon name="products" class="h-5 w-5" />
                                         </div>
                                     @endif
 
                                     <div class="min-w-0">
-                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ $item['name'] }}</span>
-                                        <div class="mt-0.5 text-sm text-gray-500 dark:text-gray-400">{{ $money($item['price']) }}</div>
+                                        <span class="font-medium text-ink">{{ $item['name'] }}</span>
+                                        <div class="mt-0.5 text-sm text-ink-secondary">{{ $money($item['price']) }}</div>
                                     </div>
                                 </div>
 

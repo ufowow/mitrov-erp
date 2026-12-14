@@ -2,18 +2,18 @@
     // $template — правимый шаблон или null при создании (паттерн формы материала «Склада»).
     // $types — словарь «ключ типа → название» из контроллера.
     $isCreate = $template === null;
-    $selectClass = 'block mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm';
+    $selectClass = 'block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm';
 @endphp
 
-<div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+<div class="border border-line rounded-lg p-4">
     <div class="flex items-start justify-between gap-3">
-        <h4 class="font-medium text-gray-900 dark:text-gray-100">
+        <h4 class="font-medium text-ink">
             {{ $isCreate ? __('Новый шаблон') : $template->name }}
         </h4>
 
         @if (! $isCreate)
             <a href="{{ route('documents.templates.index') }}"
-               class="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 underline">
+               class="text-sm text-ink-secondary hover:text-ink underline">
                 {{ __('Закрыть') }}
             </a>
         @endif
@@ -50,20 +50,20 @@
         <div class="mt-4">
             <x-input-label for="template-body" :value="__('HTML шаблона')" />
             <textarea id="template-body" name="body" rows="12" required
-                      class="block mt-1 w-full font-mono text-xs border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">{{ old('body', $template?->body) }}</textarea>
-            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      class="block mt-1 w-full font-mono text-xs border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">{{ old('body', $template?->body) }}</textarea>
+            <p class="mt-1 text-xs text-ink-secondary">
                 {{ __('Плейсхолдеры подставляются при генерации: order.number, client.name, order.total, items.rows — образец в шаблонах по умолчанию.') }}
             </p>
             <x-input-error :messages="$errors->get('body')" class="mt-2" />
         </div>
 
-        <label class="mt-4 flex items-start gap-2 text-sm text-gray-600 dark:text-gray-300">
+        <label class="mt-4 flex items-start gap-2 text-sm text-ink-secondary">
             <input type="checkbox" name="is_default" value="1"
                    @checked((bool) old('is_default', $template?->is_default))
-                   class="mt-0.5 rounded border-gray-300 dark:border-gray-700 text-indigo-600 dark:bg-gray-900 focus:ring-indigo-500" />
+                   class="mt-0.5 rounded border-line-input text-brand-orange bg-surface-card focus:ring-brand" />
             <span>
                 {{ __('Шаблон по умолчанию') }}
-                <span class="block text-xs text-gray-500 dark:text-gray-400">
+                <span class="block text-xs text-ink-secondary">
                     {{ __('используется триггером «Отгружен» для акта') }}
                 </span>
             </span>

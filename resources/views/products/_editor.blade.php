@@ -51,7 +51,7 @@
     $descOpen = old('description') !== null || (! $isCreate && $product['description'] !== null);
 @endphp
 
-<div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg"
+<div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg"
      x-data="{
         rows: @js($rowsInit),
         opRows: @js($opRowsInit),
@@ -109,13 +109,13 @@
      }"
      x-init="recalc()">
     <div class="flex items-start justify-between gap-3">
-        <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">
+        <h3 class="font-semibold text-lg text-ink">
             {{ $isCreate ? __('Новое').' '.mb_lcfirst($productTerm) : $product['name'] }}
         </h3>
 
         @if (! $isCreate)
             <a href="{{ route('products.index') }}"
-               class="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 underline">
+               class="text-sm text-ink-secondary hover:text-ink underline">
                 {{ __('Закрыть') }}
             </a>
         @endif
@@ -141,28 +141,28 @@
                     <x-input-label for="product-photo" :value="__('Фото')" />
                     <div class="mt-1 flex items-center gap-3">
                         <img x-show="photoPreview" :src="photoPreview" x-cloak alt=""
-                             class="h-16 w-16 shrink-0 rounded-md border border-gray-300 dark:border-gray-700 object-cover" />
+                             class="h-16 w-16 shrink-0 rounded-md border border-line-input object-cover" />
 
                         @if (! $isCreate && $product['photo_url'])
                             <img x-show="! photoPreview" src="{{ $product['photo_url'] }}" alt="{{ $product['name'] }}"
-                                 class="h-16 w-16 shrink-0 rounded-md border border-gray-200 dark:border-gray-700 object-cover" />
+                                 class="h-16 w-16 shrink-0 rounded-md border border-line object-cover" />
                         @else
                             <div x-show="! photoPreview"
-                                 class="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 text-gray-400">
+                                 class="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-line-input bg-surface-hover bg-surface-card text-ink-secondary">
                                 <x-nav-icon name="products" class="h-5 w-5" />
                             </div>
                         @endif
 
                         <input id="product-photo" type="file" name="photo" accept="image/png,image/jpeg,image/webp"
                                @change="photoPreview = $event.target.files[0] ? URL.createObjectURL($event.target.files[0]) : null"
-                               class="block w-full text-sm text-gray-500 dark:text-gray-400 file:mr-3 file:rounded-md file:border-0 file:bg-gray-100 dark:file:bg-gray-700 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-gray-700 dark:file:text-gray-200 hover:file:bg-gray-200 dark:hover:file:bg-gray-600" />
+                               class="block w-full text-sm text-ink-secondary file:mr-3 file:rounded-md file:border-0 file:bg-surface-hover file:bg-surface-card file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink hover:file:bg-surface-hover" />
                     </div>
                     <x-input-error :messages="$errors->get('photo')" class="mt-2" />
                 </div>
 
                 <div>
                     <button type="button" @click="descOpen = ! descOpen"
-                            class="flex items-center gap-1 text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100">
+                            class="flex items-center gap-1 text-sm font-medium text-ink-secondary hover:text-ink ">
                         {{ __('Описание') }}
                         <svg :class="descOpen ? 'rotate-180' : ''" class="h-4 w-4 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
@@ -171,15 +171,15 @@
 
                     <div x-show="descOpen" x-cloak class="mt-2">
                         <textarea id="product-description" name="description" rows="3"
-                                  class="block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">{{ old('description', $product['description'] ?? '') }}</textarea>
+                                  class="block w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">{{ old('description', $product['description'] ?? '') }}</textarea>
                         <x-input-error :messages="$errors->get('description')" class="mt-2" />
                     </div>
                 </div>
 
                 {{-- Свои поля изделия (спека §4.4) --}}
                 @if ($fieldDefs->isNotEmpty())
-                    <div class="border-t border-gray-100 dark:border-gray-700 pt-4">
-                        <h4 class="text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('Свои поля') }}</h4>
+                    <div class="border-t border-line pt-4">
+                        <h4 class="text-sm font-semibold text-ink-secondary">{{ __('Свои поля') }}</h4>
                         <div class="mt-3">
                             <x-custom-field-inputs :defs="$fieldDefs" :values="$customValues" />
                         </div>
@@ -189,13 +189,13 @@
 
             <div class="space-y-4">
                 <div>
-                    <h4 class="text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('Материалы') }}</h4>
+                    <h4 class="text-sm font-semibold text-ink-secondary">{{ __('Материалы') }}</h4>
 
                     <div class="mt-2 space-y-2">
                         <template x-for="(row, index) in rows" :key="row.uid">
                             <div class="flex items-center gap-2">
                                 <select :name="`materials[${index}][material_id]`" x-model="row.material_id" @change="recalc()"
-                                        class="min-w-0 flex-1 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                                        class="min-w-0 flex-1 border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
                                     <option value="">{{ __('Выберите материал') }}</option>
                                     @foreach ($materials as $option)
                                         <option value="{{ $option->id }}">{{ $option->name }} ({{ $option->unit }})</option>
@@ -204,29 +204,29 @@
 
                                 <input type="number" :name="`materials[${index}][qty]`" min="0" step="0.001"
                                        x-model.number="row.qty" @input.debounce.300ms="recalc()" title="Количество"
-                                       class="w-24 shrink-0 rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 shadow-sm" />
+                                       class="w-24 shrink-0 rounded-md border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand shadow-sm" />
 
                                 <button type="button" @click="removeRow('rows', index)" title="Убрать строку"
-                                        class="shrink-0 text-gray-400 hover:text-red-600 dark:hover:text-red-400">×</button>
+                                        class="shrink-0 text-ink-secondary hover:text-status-danger">×</button>
                             </div>
                         </template>
                     </div>
 
                     <button type="button" @click="addRow('rows')"
-                            class="mt-3 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300">
+                            class="mt-3 text-sm font-medium text-brand-orange hover:text-brand-orange-hover">
                         + {{ __('Добавить материал') }}
                     </button>
                     <x-input-error :messages="$errors->get('materials')" class="mt-2" />
                 </div>
 
                 <div>
-                    <h4 class="text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('Операции') }}</h4>
+                    <h4 class="text-sm font-semibold text-ink-secondary">{{ __('Операции') }}</h4>
 
                     <div class="mt-2 space-y-2">
                         <template x-for="(row, index) in opRows" :key="row.uid">
                             <div class="flex items-center gap-2">
                                 <select :name="`operations[${index}][operation_id]`" x-model="row.operation_id" @change="recalc()"
-                                        class="min-w-0 flex-1 border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                                        class="min-w-0 flex-1 border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
                                     <option value="">{{ __('Выберите операцию') }}</option>
                                     @foreach ($operations as $option)
                                         <option value="{{ $option->id }}">{{ $option->name }} ({{ $option->unit }})</option>
@@ -235,37 +235,37 @@
 
                                 <input type="number" :name="`operations[${index}][qty]`" min="0" step="0.001"
                                        x-model.number="row.qty" @input.debounce.300ms="recalc()" title="Количество"
-                                       class="w-24 shrink-0 rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 shadow-sm" />
+                                       class="w-24 shrink-0 rounded-md border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand shadow-sm" />
 
                                 <button type="button" @click="removeRow('opRows', index)" title="Убрать строку"
-                                        class="shrink-0 text-gray-400 hover:text-red-600 dark:hover:text-red-400">×</button>
+                                        class="shrink-0 text-ink-secondary hover:text-status-danger">×</button>
                             </div>
                         </template>
                     </div>
 
                     <button type="button" @click="addRow('opRows')"
-                            class="mt-3 text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300">
+                            class="mt-3 text-sm font-medium text-brand-orange hover:text-brand-orange-hover">
                         + {{ __('Добавить операцию') }}
                     </button>
-                    <p class="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                    <p class="mt-1 text-xs text-ink-secondary">
                         {{ __('Часы работы — операция «:work», цена по умолчанию равна ставке часа мастерской.', ['work' => $workTerm]) }}
                     </p>
                     <x-input-error :messages="$errors->get('operations')" class="mt-2" />
                 </div>
 
-                <div class="rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+                <div class="rounded-lg border border-line p-4">
                     <div class="flex flex-wrap items-center gap-4">
-                        <span class="text-sm font-medium text-gray-600 dark:text-gray-300">{{ __('Цена') }}</span>
+                        <span class="text-sm font-medium text-ink-secondary">{{ __('Цена') }}</span>
 
-                        <label class="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
+                        <label class="flex items-center gap-1.5 text-sm text-ink-secondary">
                             <input type="radio" name="price_mode" value="auto" x-model="priceMode" @change="recalc()"
-                                   class="text-indigo-600 focus:ring-indigo-500 dark:bg-gray-900" />
+                                   class="text-brand-orange focus:ring-brand bg-surface-card" />
                             {{ __('по наценке') }}
                         </label>
 
-                        <label class="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
+                        <label class="flex items-center gap-1.5 text-sm text-ink-secondary">
                             <input type="radio" name="price_mode" value="fixed" x-model="priceMode" @change="recalc()"
-                                   class="text-indigo-600 focus:ring-indigo-500 dark:bg-gray-900" />
+                                   class="text-brand-orange focus:ring-brand bg-surface-card" />
                             {{ __('фиксированная') }}
                         </label>
                     </div>
@@ -273,12 +273,12 @@
                     <div x-show="priceMode === 'auto'" x-cloak class="mt-3">
                         <div class="flex items-center justify-between gap-3">
                             <x-input-label for="product-markup" :value="__('Наценка')" />
-                            <span class="text-sm font-semibold text-gray-900 dark:text-gray-100" x-text="markup + ' %'">{{ rtrim(rtrim(number_format((float) $markupInit, 1, '.', ''), '0'), '.') }} %</span>
+                            <span class="text-sm font-semibold text-ink" x-text="markup + ' %'">{{ rtrim(rtrim(number_format((float) $markupInit, 1, '.', ''), '0'), '.') }} %</span>
                         </div>
 
                         <input id="product-markup" type="range" name="markup_percent" min="0" max="100" step="1"
                                x-model.number="markup" @input.debounce.100ms="recalc()" @change="recalc()"
-                               class="mt-2 w-full accent-indigo-600" />
+                               class="mt-2 w-full accent-brand-orange" />
                         <x-input-error :messages="$errors->get('markup_percent')" class="mt-2" />
                     </div>
 
@@ -294,37 +294,37 @@
                     <dl class="mt-4 space-y-2 text-sm">
                         @if ($canSeeCost)
                             <div class="flex items-center justify-between" x-show="calc && 'cost' in calc" x-cloak>
-                                <dt class="text-gray-500 dark:text-gray-400">{{ __('Себестоимость') }}</dt>
-                                <dd class="text-gray-800 dark:text-gray-200" x-text="money(calc && 'cost' in calc ? calc.cost : null)">—</dd>
+                                <dt class="text-ink-secondary">{{ __('Себестоимость') }}</dt>
+                                <dd class="text-ink" x-text="money(calc && 'cost' in calc ? calc.cost : null)">—</dd>
                             </div>
                         @endif
 
                         <div class="flex items-center justify-between" x-show="priceMode === 'auto'">
-                            <dt class="text-gray-500 dark:text-gray-400">{{ __('Рекомендуемая') }}</dt>
+                            <dt class="text-ink-secondary">{{ __('Рекомендуемая') }}</dt>
                             <dd class="text-lg font-semibold"
-                                :class="lowMargin ? 'text-amber-700 dark:text-amber-300' : 'text-gray-900 dark:text-gray-100'"
+                                :class="lowMargin ? 'text-status-warning' : 'text-ink'"
                                 x-text="money(calc ? calc.price : null)">{{ isset($product['price']) ? $money($product['price']) : '—' }}</dd>
                         </div>
 
                         @if ($canSeeProfit)
                             <div class="flex items-center justify-between" x-show="calc && 'profit' in calc" x-cloak>
-                                <dt class="text-gray-500 dark:text-gray-400">{{ __('Прибыль') }}</dt>
-                                <dd class="text-gray-800 dark:text-gray-200" x-text="money(calc && 'profit' in calc ? calc.profit : null)">—</dd>
+                                <dt class="text-ink-secondary">{{ __('Прибыль') }}</dt>
+                                <dd class="text-ink" x-text="money(calc && 'profit' in calc ? calc.profit : null)">—</dd>
                             </div>
 
                             <div class="flex items-center justify-between" x-show="calc && 'margin' in calc" x-cloak>
-                                <dt class="text-gray-500 dark:text-gray-400">{{ __('Маржа') }}</dt>
-                                <dd class="text-gray-800 dark:text-gray-200"
+                                <dt class="text-ink-secondary">{{ __('Маржа') }}</dt>
+                                <dd class="text-ink"
                                     x-text="calc && calc.margin != null ? (calc.margin * 100).toFixed(1) + ' %' : '—'">—</dd>
                             </div>
                         @endif
                     </dl>
 
-                    <p class="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300" x-show="lowMargin" x-cloak>
+                    <p class="mt-2 text-xs font-medium text-status-warning" x-show="lowMargin" x-cloak>
                         {{ __('Маржа ниже порога :n %', ['n' => $lowMarginThreshold]) }}
                     </p>
 
-                    <p class="mt-1 text-xs text-gray-400 dark:text-gray-500" x-show="busy" x-cloak>
+                    <p class="mt-1 text-xs text-ink-secondary" x-show="busy" x-cloak>
                         {{ __('Пересчитываем…') }}
                     </p>
                 </div>
@@ -335,7 +335,7 @@
             <x-primary-button>{{ $isCreate ? __('Создать').' '.mb_lcfirst($productTerm) : __('Сохранить') }}</x-primary-button>
             @if ($isCreate)
                 <a href="{{ route('products.index') }}"
-                   class="inline-flex items-center px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-500 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-widest shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition ease-in-out duration-150">
+                   class="inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover transition ease-in-out duration-150">
                     {{ __('Отмена') }}
                 </a>
             @endif

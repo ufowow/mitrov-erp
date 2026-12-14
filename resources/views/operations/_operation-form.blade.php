@@ -6,15 +6,15 @@
     $kind = old('kind', $operation?->kind ?? 'internal');
 @endphp
 
-<div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+<div class="border border-line rounded-lg p-4">
     <div class="flex items-start justify-between gap-3">
-        <h4 class="font-medium text-gray-900 dark:text-gray-100">
+        <h4 class="font-medium text-ink">
             {{ $isCreate ? __('Новая операция') : $operation->name }}
         </h4>
 
         @if (! $isCreate)
             <a href="{{ route('operations.index') }}"
-               class="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 underline">
+               class="text-sm text-ink-secondary hover:text-ink underline">
                 {{ __('Закрыть') }}
             </a>
         @endif
@@ -54,7 +54,7 @@
             <div>
                 <x-input-label for="operation-kind" :value="__('Тип')" />
                 <select id="operation-kind" name="kind"
-                        class="block mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                        class="block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
                     <option value="internal" @selected($kind === 'internal')>{{ __('Свои работы') }}</option>
                     <option value="external" @selected($kind === 'external')>{{ __('Подрядчик') }}</option>
                 </select>

@@ -5,19 +5,19 @@
     // Понятие отрасли (спека §4.4): до секции header, она рендерится раньше.
     $orderTerm = term('order', 'Заказ');
     $overdue = $order['due_date'] !== null && $order['due_date'] < $today;
-    $selectClass = 'block mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm';
+    $selectClass = 'block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm';
     $taskStatuses = ['todo' => 'Ожидает', 'in_progress' => 'В работе', 'done' => 'Готово'];
 @endphp
 
 <x-app-layout>
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+            <h2 class="font-semibold text-xl text-ink leading-tight">
                 {{ $orderTerm }} {{ $order['number'] }}
             </h2>
 
             <a href="{{ route('orders.index') }}"
-               class="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 underline">
+               class="text-sm text-ink-secondary hover:text-ink underline">
                 {{ __('К списку заказов') }}
             </a>
         </div>
@@ -26,14 +26,14 @@
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
             @if (session('success'))
-                <div class="p-4 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded-lg">
+                <div class="p-4 bg-status-success/10 text-status-success rounded-lg">
                     {{ session('success') }}
                 </div>
             @endif
 
             {{-- Предупреждения о нехватке материалов при смене статуса (спека §5, правило 2) --}}
             @if (session('warnings'))
-                <div class="p-4 bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200 rounded-lg">
+                <div class="p-4 bg-status-warning/10 text-status-warning rounded-lg">
                     <h3 class="font-semibold">{{ __('Не хватило материалов') }}</h3>
                     <ul class="mt-2 list-disc list-inside space-y-1">
                         @foreach ((array) session('warnings') as $warning)
@@ -44,7 +44,7 @@
             @endif
 
             @if ($errors->any())
-                <div class="p-4 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 rounded-lg">
+                <div class="p-4 bg-status-danger/10 text-status-danger rounded-lg">
                     <ul class="list-disc list-inside space-y-1">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -53,11 +53,11 @@
                 </div>
             @endif
 
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">
+                            <h3 class="font-semibold text-lg text-ink">
                                 {{ $orderTerm }} {{ $order['number'] }}
                             </h3>
 
@@ -66,13 +66,13 @@
                             @endif
 
                             @if ($overdue)
-                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-status-danger/10 text-status-danger bg-status-danger/10 text-status-danger">
                                     {{ __('Просрочен') }}
                                 </span>
                             @endif
                         </div>
 
-                        <div class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        <div class="mt-1 text-sm text-ink-secondary">
                             {{ __('Клиент') }}: {{ $clientName ?? __('без клиента') }}
 
                             {{-- Объект обслуживания (спека §4.3): автомобиль клиента автомастерской --}}
@@ -83,14 +83,14 @@
 
                             @if ($order['due_date'] !== null)
                                 <span class="mx-1">·</span>
-                                <span class="{{ $overdue ? 'text-red-600 dark:text-red-400 font-medium' : '' }}">
+                                <span class="{{ $overdue ? 'text-status-danger font-medium' : '' }}">
                                     {{ __('срок') }}: {{ date('d.m.Y', strtotime($order['due_date'])) }}
                                 </span>
                             @endif
                         </div>
 
                         @if ($order['note'])
-                            <p class="mt-2 text-sm text-gray-600 dark:text-gray-300 whitespace-pre-line">{{ $order['note'] }}</p>
+                            <p class="mt-2 text-sm text-ink-secondary whitespace-pre-line">{{ $order['note'] }}</p>
                         @endif
                     </div>
 
@@ -113,15 +113,15 @@
                     @endif
                 </div>
 
-                <h4 class="mt-6 text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('Позиции') }}</h4>
+                <h4 class="mt-6 text-sm font-semibold text-ink-secondary">{{ __('Позиции') }}</h4>
 
                 @if (empty($order['items']))
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Позиций пока нет') }}</p>
+                    <p class="mt-2 text-sm text-ink-secondary">{{ __('Позиций пока нет') }}</p>
                 @else
                     <div class="mt-2 overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead>
-                                <tr class="text-left text-xs text-gray-500 dark:text-gray-400">
+                                <tr class="text-left text-xs text-ink-secondary">
                                     <th class="py-2 font-medium">{{ __('Изделие') }}</th>
                                     <th class="py-2 font-medium">{{ __('Кол-во') }}</th>
                                     @if ($canPrices)
@@ -130,14 +130,14 @@
                                     @endif
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                            <tbody class="divide-y divide-line">
                                 @foreach ($order['items'] as $item)
-                                    <tr class="text-gray-800 dark:text-gray-200">
+                                    <tr class="text-ink">
                                         <td class="py-2 pr-4">
                                             {{-- Переход в карточку изделия и назад («Закрыть» в редакторе), спека §8.1 --}}
                                             @if ($canProducts)
                                                 <a href="{{ route('products.index', ['edit' => $item['product_id']]) }}"
-                                                   class="text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap">
+                                                   class="text-brand-orange hover:underline whitespace-nowrap">
                                                     {{ $item['product_name'] }}
                                                 </a>
                                             @else
@@ -161,25 +161,25 @@
                 @if ($canPrices)
                     <div class="mt-4 space-y-1 text-sm">
                         <div class="flex items-center justify-between">
-                            <span class="text-gray-500 dark:text-gray-400">{{ __('Итого') }}</span>
-                            <span class="font-semibold text-gray-900 dark:text-gray-100">{{ $money($order['total']) }}</span>
+                            <span class="text-ink-secondary">{{ __('Итого') }}</span>
+                            <span class="font-semibold text-ink">{{ $money($order['total']) }}</span>
                         </div>
 
                         <div class="flex items-center justify-between">
-                            <span class="text-gray-500 dark:text-gray-400">{{ __('Предоплата') }}</span>
-                            <span class="text-gray-800 dark:text-gray-200">{{ $money($order['prepayment']) }}</span>
+                            <span class="text-ink-secondary">{{ __('Предоплата') }}</span>
+                            <span class="text-ink">{{ $money($order['prepayment']) }}</span>
                         </div>
 
                         <div class="flex items-center justify-between">
-                            <span class="text-gray-500 dark:text-gray-400">{{ __('Остаток к оплате') }}</span>
-                            <span class="{{ $order['balance_due'] > 0 ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-800 dark:text-gray-200' }}">
+                            <span class="text-ink-secondary">{{ __('Остаток к оплате') }}</span>
+                            <span class="{{ $order['balance_due'] > 0 ? 'font-semibold text-ink' : 'text-ink' }}">
                                 {{ $money($order['balance_due']) }}
                             </span>
                         </div>
 
                         @if (array_key_exists('margin', $order) && $order['margin'] !== null)
                             <div class="flex items-center justify-between"
-                                 @class(['text-amber-700 dark:text-amber-300 font-medium' => $order['is_low_margin'], 'text-gray-800 dark:text-gray-200' => ! $order['is_low_margin']])>
+                                 @class(['text-status-warning font-medium' => $order['is_low_margin'], 'text-ink' => ! $order['is_low_margin']])>
                                 <span>
                                     {{ __('Маржа') }}
                                     @if ($order['is_low_margin'])
@@ -194,26 +194,26 @@
 
                 {{-- Себестоимость: план и факт (дополнение №1 §2.3) — по правам на себестоимость --}}
                 @if ($canCost && array_key_exists('plan_cost', $order))
-                    <div class="mt-4 rounded-lg bg-gray-50 dark:bg-gray-700/50 p-3 space-y-1 text-sm">
+                    <div class="mt-4 rounded-lg bg-surface-hover/50 p-3 space-y-1 text-sm">
                         <div class="flex items-center justify-between">
-                            <span class="text-gray-500 dark:text-gray-400">
+                            <span class="text-ink-secondary">
                                 {{ __('Себестоимость: план') }}
                                 <span class="ml-1 text-xs">({{ $order['cost_basis'] === 'fact' ? __('списано') : __('до списания') }})</span>
                             </span>
-                            <span class="font-medium text-gray-800 dark:text-gray-200">{{ $money($order['plan_cost']) }}</span>
+                            <span class="font-medium text-ink">{{ $money($order['plan_cost']) }}</span>
                         </div>
 
                         @if (array_key_exists('fact_cost', $order))
                             <div class="flex items-center justify-between">
-                                <span class="text-gray-500 dark:text-gray-400">{{ __('факт') }}</span>
-                                <span class="text-gray-800 dark:text-gray-200">{{ $money($order['fact_cost']) }}</span>
+                                <span class="text-ink-secondary">{{ __('факт') }}</span>
+                                <span class="text-ink">{{ $money($order['fact_cost']) }}</span>
                             </div>
 
                             <div class="flex items-center justify-between">
-                                <span class="text-gray-500 dark:text-gray-400">{{ __('отклонение') }}</span>
+                                <span class="text-ink-secondary">{{ __('отклонение') }}</span>
                                 <span class="{{ $order['deviation'] > 0
-                                    ? 'font-medium text-red-600 dark:text-red-400'
-                                    : ($order['deviation'] < 0 ? 'font-medium text-green-700 dark:text-green-400' : 'text-gray-800 dark:text-gray-200') }}">
+                                    ? 'font-medium text-status-danger'
+                                    : ($order['deviation'] < 0 ? 'font-medium text-status-success' : 'text-ink') }}">
                                     {{ ($order['deviation'] >= 0 ? '+' : '−').$money(abs($order['deviation'])) }}
                                 </span>
                             </div>
@@ -231,7 +231,7 @@
 
                 {{-- Предупреждение о текущей марже до списания (дополнение №1 §2.5, правило 10) --}}
                 @if ($currentMarginLow && array_key_exists('current_margin', $order))
-                    <div class="mt-4 rounded-lg bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200 p-3 text-sm font-medium">
+                    <div class="mt-4 rounded-lg bg-status-warning/10 text-status-warning p-3 text-sm font-medium">
                         {{ __('Текущая маржа по текущим ценам: :percent % — ниже порога', ['percent' => number_format($order['current_margin'] * 100, 1, ',', ' ')]) }}
                     </div>
                 @endif
@@ -239,7 +239,7 @@
                 @if ($canEdit)
                     <div class="mt-4" x-data="{ editing: false, rub: @js(((int) $order['prepayment']) / 100) }">
                         <button type="button" @click="editing = ! editing"
-                                class="text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300">
+                                class="text-sm font-medium text-brand-orange hover:text-brand-orange-hover">
                             {{ __('Изменить предоплату') }}
                         </button>
 
@@ -274,8 +274,8 @@
                 @endif
             </div>
 
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Задания') }}</h3>
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                <h3 class="font-semibold text-lg text-ink">{{ __('Задания') }}</h3>
 
                 @if ($canAssign)
                     <form method="POST" action="{{ route('tasks.store') }}" class="mt-3 flex flex-wrap items-end gap-3">
@@ -294,14 +294,14 @@
                 @endif
 
                 @if (empty($tasks))
-                    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('Заданий пока нет') }}</p>
+                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Заданий пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+                    <ul class="mt-4 divide-y divide-line">
                         @foreach ($tasks as $task)
                             <li class="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
                                 <div class="min-w-0">
-                                    <div class="font-medium text-gray-900 dark:text-gray-100">{{ $task['title'] }}</div>
-                                    <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                    <div class="font-medium text-ink">{{ $task['title'] }}</div>
+                                    <div class="mt-0.5 text-xs text-ink-secondary">
                                         {{ $taskStatuses[$task['status']] ?? $task['status'] }}
                                         @if ($task['assignee_name'])
                                             <span class="mx-1">·</span>{{ $task['assignee_name'] }}
@@ -341,9 +341,9 @@
                     $defaultTemplateId = $documentTemplates->firstWhere('is_default', true)?->id ?? $documentTemplates->first()?->id;
                 @endphp
 
-                <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
+                <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                     <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                        <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Документы') }}</h3>
+                        <h3 class="font-semibold text-lg text-ink">{{ __('Документы') }}</h3>
 
                         @if ($canGenerate && $documentTemplates->isNotEmpty())
                             <form method="POST" action="{{ route('orders.documents.store', $order['id']) }}"
@@ -366,39 +366,39 @@
 
                     @if ($canViewDocuments)
                         @if ($documents->isEmpty())
-                            <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('Документов пока нет') }}</p>
+                            <p class="mt-4 text-sm text-ink-secondary">{{ __('Документов пока нет') }}</p>
                         @else
-                            <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+                            <ul class="mt-4 divide-y divide-line">
                                 @foreach ($documents as $document)
                                     <li class="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
                                         <div class="min-w-0">
                                             <div class="flex flex-wrap items-center gap-2">
-                                                <span class="font-medium text-gray-900 dark:text-gray-100">{{ $document->number }}</span>
+                                                <span class="font-medium text-ink">{{ $document->number }}</span>
 
-                                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300">
+                                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-hover text-ink bg-surface-hover text-ink">
                                                     {{ $documentTypes[$document->type] ?? $document->type }}
                                                 </span>
 
                                                 @if ($document->sent_at !== null)
-                                                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                                                    <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-status-success/10 text-status-success bg-status-success/10 text-status-success">
                                                         {{ __('отправлен') }}
                                                     </span>
                                                 @endif
                                             </div>
 
                                             @if ($document->template !== null)
-                                                <div class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{{ $document->template->name }}</div>
+                                                <div class="mt-0.5 text-xs text-ink-secondary">{{ $document->template->name }}</div>
                                             @endif
                                         </div>
 
                                         <div class="flex flex-wrap items-center gap-3 shrink-0">
                                             <a href="{{ route('documents.show', $document) }}" target="_blank"
-                                               class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">
+                                               class="text-sm text-brand-orange hover:underline">
                                                 {{ __('Предпросмотр') }}
                                             </a>
 
                                             <a href="{{ route('documents.pdf', $document) }}"
-                                               class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">
+                                               class="text-sm text-brand-orange hover:underline">
                                                 PDF
                                             </a>
                                         </div>

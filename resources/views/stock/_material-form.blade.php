@@ -8,15 +8,15 @@
     $qty = fn ($value) => rtrim(rtrim(number_format((float) $value, 3, ',', ' '), '0'), ',');
 @endphp
 
-<div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+<div class="border border-line rounded-lg p-4">
     <div class="flex items-start justify-between gap-3">
-        <h4 class="font-medium text-gray-900 dark:text-gray-100">
+        <h4 class="font-medium text-ink">
             {{ $isCreate ? __('Новый материал') : $material->name }}
         </h4>
 
         @if (! $isCreate)
             <a href="{{ route('stock.index') }}"
-               class="text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 underline">
+               class="text-sm text-ink-secondary hover:text-ink underline">
                 {{ __('Закрыть') }}
             </a>
         @endif

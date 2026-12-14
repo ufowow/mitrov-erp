@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+        <h2 class="font-semibold text-xl text-ink leading-tight">
             {{ __('Настройки') }}
         </h2>
     </x-slot>
@@ -30,27 +30,27 @@
             'work' => 'Работа',
             'asset' => 'Объект обслуживания',
         ];
-        $selectClass = 'block mt-1 w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm';
-        $linkButtonClass = 'inline-flex items-center px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-500 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-widest shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800 transition ease-in-out duration-150';
+        $selectClass = 'block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm';
+        $linkButtonClass = 'inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150';
     @endphp
 
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
             @if (session('success'))
-                <div class="p-4 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded-lg">
+                <div class="p-4 bg-status-success/10 text-status-success rounded-lg">
                     {{ session('success') }}
                 </div>
             @endif
 
             @if ($errors->any())
-                <div class="p-4 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 rounded-lg">
+                <div class="p-4 bg-status-danger/10 text-status-danger rounded-lg">
                     {{ $errors->first() }}
                 </div>
             @endif
 
             {{-- Блок «Расчёт» (спека §8.7): рубли уходят в копейки через скрытые поля --}}
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Расчёт') }}</h3>
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                <h3 class="font-semibold text-lg text-ink">{{ __('Расчёт') }}</h3>
 
                 <form method="POST" action="{{ route('settings.update') }}"
                       class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:items-start"
@@ -123,9 +123,9 @@
             </div>
 
             {{-- Блок «Терминология» (спека §4.4): словарь в tenants.settings; пустое поле — сброс на дефолт --}}
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Терминология') }}</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                <h3 class="font-semibold text-lg text-ink">{{ __('Терминология') }}</h3>
+                <p class="mt-1 text-sm text-ink-secondary">
                     {{ __('Как в вашей мастерской называются понятия. Пустое поле — название по умолчанию.') }}
                 </p>
 
@@ -151,12 +151,12 @@
             </div>
 
             {{-- Блок «Свои поля» (спека §4.4): определения сущностей, ключ генерируется из названия --}}
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Свои поля') }}</h3>
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                <h3 class="font-semibold text-lg text-ink">{{ __('Свои поля') }}</h3>
 
                 @if ($editingField !== null)
                     {{-- Правка одного поля: сущность и ключ не меняются — это адрес значений в записях --}}
-                    <div class="mt-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4" x-data="{ type: @js($editingField->type) }">
+                    <div class="mt-4 border border-line rounded-lg p-4" x-data="{ type: @js($editingField->type) }">
                         <form method="POST" action="{{ route('settings.fields.update', $editingField) }}" class="space-y-4">
                             @csrf
                             @method('PATCH')
@@ -193,17 +193,17 @@
                             </div>
 
                             <div class="flex flex-wrap items-center gap-4">
-                                <label class="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
+                                <label class="flex items-center gap-1.5 text-sm text-ink">
                                     <input type="hidden" name="required" value="0">
                                     <input type="checkbox" name="required" value="1" @checked(old('required', $editingField->required))
-                                           class="rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-indigo-600 focus:ring-indigo-500" />
+                                           class="rounded border-line-input bg-surface-card text-brand-orange focus:ring-brand" />
                                     {{ __('Обязательное') }}
                                 </label>
 
-                                <label class="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
+                                <label class="flex items-center gap-1.5 text-sm text-ink">
                                     <input type="hidden" name="is_active" value="0">
                                     <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $editingField->is_active))
-                                           class="rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-indigo-600 focus:ring-indigo-500" />
+                                           class="rounded border-line-input bg-surface-card text-brand-orange focus:ring-brand" />
                                     {{ __('Активно') }}
                                 </label>
 
@@ -215,33 +215,33 @@
                 @endif
 
                 @if ($fieldDefs->isEmpty())
-                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Своих полей пока нет') }}</p>
+                    <p class="mt-2 text-sm text-ink-secondary">{{ __('Своих полей пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+                    <ul class="mt-4 divide-y divide-line">
                         @foreach ($fieldDefs as $def)
                             <li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">
+                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-brand-tint text-brand-orange bg-brand-tint text-brand-orange">
                                             {{ $entityLabels[$def->entity] ?? $def->entity }}
                                         </span>
 
-                                        <span class="font-medium text-gray-900 dark:text-gray-100">{{ $def->label }}</span>
+                                        <span class="font-medium text-ink">{{ $def->label }}</span>
 
                                         @if ($def->required)
-                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300">
+                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-hover text-ink bg-surface-hover">
                                                 {{ __('обязательное') }}
                                             </span>
                                         @endif
 
                                         @unless ($def->is_active)
-                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-status-warning/10 text-status-warning bg-status-warning/10 text-status-warning">
                                                 {{ __('выключено') }}
                                             </span>
                                         @endunless
                                     </div>
 
-                                    <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    <div class="mt-1 text-xs text-ink-secondary">
                                         {{ \App\Models\CustomFieldDef::TYPE_LABELS[$def->type] ?? $def->type }}
                                         · {{ $def->key }}
                                         @if ($def->options)
@@ -269,8 +269,8 @@
                 @endif
 
                 {{-- Форма создания: позиция — порядком создания, без drag-n-drop --}}
-                <div class="mt-6 border-t border-gray-100 dark:border-gray-700 pt-4">
-                    <h4 class="text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('Добавить поле') }}</h4>
+                <div class="mt-6 border-t border-line pt-4">
+                    <h4 class="text-sm font-semibold text-ink-secondary">{{ __('Добавить поле') }}</h4>
 
                     <form method="POST" action="{{ route('settings.fields.store') }}"
                           class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 sm:items-start">
@@ -311,10 +311,10 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-4 sm:col-span-2 lg:col-span-4">
-                            <label class="flex items-center gap-1.5 text-sm text-gray-700 dark:text-gray-300">
+                            <label class="flex items-center gap-1.5 text-sm text-ink">
                                 <input type="hidden" name="required" value="0">
                                 <input type="checkbox" name="required" value="1" @checked(old('required'))
-                                       class="rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-indigo-600 focus:ring-indigo-500" />
+                                       class="rounded border-line-input bg-surface-card text-brand-orange focus:ring-brand" />
                                 {{ __('Обязательное') }}
                             </label>
 
@@ -326,8 +326,8 @@
 
             {{-- Блок «Тариф» (спека §10): лимиты — строки config/tariffs.php, смена вручную (вопрос 14.5 открыт).
                  Переход на меньший тариф не блокируем: лимиты проверяются при действии (LimitService), не здесь. --}}
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Тариф') }}</h3>
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                <h3 class="font-semibold text-lg text-ink">{{ __('Тариф') }}</h3>
 
                 @php
                     // Потребление против лимитов текущего тарифа; null — «без лимита».
@@ -346,7 +346,7 @@
                     ])->filter()->implode(' · ');
                 @endphp
 
-                <div class="mt-3 grid gap-2 text-sm text-gray-700 dark:text-gray-300 sm:grid-cols-2">
+                <div class="mt-3 grid gap-2 text-sm text-ink sm:grid-cols-2">
                     <p>
                         {{ __('Пользователей: :used из :limit', ['used' => $usageUsers, 'limit' => $currentUsers ?? '—']) }}
                     </p>
@@ -367,22 +367,22 @@
                         @foreach ($plans as $key => $plan)
                             <label class="flex cursor-pointer flex-col gap-1 rounded-lg border p-4 transition
                                           {{ old('plan', $tenant->plan) === $key
-                                              ? 'border-indigo-500 bg-indigo-50 dark:bg-gray-900'
-                                              : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-500' }}">
+                                              ? 'border-brand bg-brand-tint'
+                                              : 'border-line hover:border-line-input ' }}">
                                 <span class="flex items-center gap-2">
                                     <input type="radio" name="plan" value="{{ $key }}" @checked(old('plan', $tenant->plan) === $key)
-                                           class="text-indigo-600 focus:ring-indigo-500" />
-                                    <span class="font-medium text-gray-900 dark:text-gray-100">{{ $plan['name'] }}</span>
+                                           class="text-brand-orange focus:ring-brand" />
+                                    <span class="font-medium text-ink">{{ $plan['name'] }}</span>
 
                                     @if ($key === $tenant->plan)
-                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200">
+                                        <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-brand-tint text-brand-orange bg-brand-tint text-brand-orange">
                                             {{ __('текущий') }}
                                         </span>
                                     @endif
                                 </span>
 
-                                <span class="text-sm text-gray-700 dark:text-gray-300">{{ $plan['price'] }}</span>
-                                <span class="text-xs text-gray-500 dark:text-gray-400">{{ $planLimits($plan) }}</span>
+                                <span class="text-sm text-ink">{{ $plan['price'] }}</span>
+                                <span class="text-xs text-ink-secondary">{{ $planLimits($plan) }}</span>
                             </label>
                         @endforeach
                     </div>

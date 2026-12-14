@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+        <h2 class="font-semibold text-xl text-ink leading-tight">
             {{ __('Прибыль') }}
         </h2>
     </x-slot>
@@ -43,7 +43,7 @@
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
             @if ($errors->any())
-                <div class="p-4 bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 rounded-lg">
+                <div class="p-4 bg-status-danger/10 text-status-danger rounded-lg">
                     <ul class="list-disc list-inside space-y-1">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -53,11 +53,11 @@
             @endif
 
             {{-- Блок «Отчёт за период» (спека §8.5): пресеты и свой период, всё GET-формой --}}
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Отчёт за период') }}</h3>
+                    <h3 class="font-semibold text-lg text-ink">{{ __('Отчёт за период') }}</h3>
 
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-ink-secondary">
                         {{ __(':from — :to', ['from' => $created($period['from']), 'to' => $created($period['to'])]) }}
                     </p>
                 </div>
@@ -67,8 +67,8 @@
                         <a href="{{ route('reports.index', ['preset' => $key]) }}"
                            class="inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium transition ease-in-out duration-150
                                   {{ $preset === $key
-                                      ? 'bg-indigo-600 text-white'
-                                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600' }}">
+                                      ? 'bg-brand-orange text-[#171717]'
+                                      : 'bg-surface-hover text-ink hover:bg-surface-hover' }}">
                             {{ $label }}
                         </a>
                     @endforeach
@@ -98,49 +98,49 @@
 
             {{-- Сводка периода: себестоимость и прибыль приходят только с правами (спека §6.3) --}}
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-                <div class="p-4 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Заказов') }}</div>
-                    <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $summary['orders_count'] }}</div>
+                <div class="p-4 bg-surface-card shadow sm:rounded-lg">
+                    <div class="text-xs text-ink-secondary">{{ __('Заказов') }}</div>
+                    <div class="mt-1 text-2xl font-semibold text-ink">{{ $summary['orders_count'] }}</div>
                 </div>
 
-                <div class="p-4 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                    <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Выручка') }}</div>
-                    <div class="mt-1 text-xl sm:text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $money($summary['revenue']) }}</div>
+                <div class="p-4 bg-surface-card shadow sm:rounded-lg">
+                    <div class="text-xs text-ink-secondary">{{ __('Выручка') }}</div>
+                    <div class="mt-1 text-xl sm:text-2xl font-semibold text-ink">{{ $money($summary['revenue']) }}</div>
                 </div>
 
                 @if (array_key_exists('cost', $summary))
-                    <div class="p-4 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Себестоимость') }}</div>
-                        <div class="mt-1 text-xl sm:text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $money($summary['cost']) }}</div>
+                    <div class="p-4 bg-surface-card shadow sm:rounded-lg">
+                        <div class="text-xs text-ink-secondary">{{ __('Себестоимость') }}</div>
+                        <div class="mt-1 text-xl sm:text-2xl font-semibold text-ink">{{ $money($summary['cost']) }}</div>
                     </div>
                 @endif
 
                 @if (array_key_exists('profit', $summary))
-                    <div class="p-4 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Прибыль') }}</div>
-                        <div class="mt-1 text-xl sm:text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $money($summary['profit']) }}</div>
+                    <div class="p-4 bg-surface-card shadow sm:rounded-lg">
+                        <div class="text-xs text-ink-secondary">{{ __('Прибыль') }}</div>
+                        <div class="mt-1 text-xl sm:text-2xl font-semibold text-ink">{{ $money($summary['profit']) }}</div>
                     </div>
                 @endif
 
                 @if (array_key_exists('margin', $summary) && $summary['margin'] !== null)
-                    <div class="p-4 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                        <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Маржа') }}</div>
-                        <div class="mt-1 text-xl sm:text-2xl font-semibold text-gray-900 dark:text-gray-100">{{ $marginPct($summary['margin']) }}</div>
+                    <div class="p-4 bg-surface-card shadow sm:rounded-lg">
+                        <div class="text-xs text-ink-secondary">{{ __('Маржа') }}</div>
+                        <div class="mt-1 text-xl sm:text-2xl font-semibold text-ink">{{ $marginPct($summary['margin']) }}</div>
                     </div>
                 @endif
             </div>
 
             {{-- Заказы периода с маржой (спека §8.5) --}}
-            <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
-                <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">{{ __('Заказы периода') }}</h3>
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                <h3 class="font-semibold text-lg text-ink">{{ __('Заказы периода') }}</h3>
 
                 @if (empty($orders))
-                    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('Заказов в периоде нет') }}</p>
+                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Заказов в периоде нет') }}</p>
                 @else
                     <div class="mt-4 overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead>
-                                <tr class="text-left text-xs text-gray-500 dark:text-gray-400">
+                                <tr class="text-left text-xs text-ink-secondary">
                                     <th class="py-2 pr-2 font-medium">{{ __('Разбивка') }}</th>
                                     <th class="py-2 pr-4 font-medium">{{ __('Номер') }}</th>
                                     <th class="py-2 pr-4 font-medium">{{ __('Клиент') }}</th>
@@ -154,37 +154,37 @@
                                     @endif
                                 </tr>
                             </thead>
-                            <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                            <tbody class="divide-y divide-line">
                                 @foreach ($orders as $row)
                                     @php($low = array_key_exists('is_low_margin', $row) && $row['is_low_margin'])
                                     <tr class="align-top">
                                         <td class="py-3 pr-2">
                                             <a href="{{ $screenUrl($row['id']) }}" title="{{ __('Показать разбивку') }}"
                                                aria-label="{{ __('Показать разбивку') }}"
-                                               class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 dark:hover:text-indigo-300">
+                                               class="text-brand-orange hover:text-brand-orange-hover">
                                                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                                                 </svg>
                                             </a>
                                         </td>
 
-                                        <td class="py-3 pr-4 font-medium text-gray-900 dark:text-gray-100">{{ $row['number'] }}</td>
-                                        <td class="py-3 pr-4 text-gray-700 dark:text-gray-300">{{ $row['client'] ?? __('без клиента') }}</td>
+                                        <td class="py-3 pr-4 font-medium text-ink">{{ $row['number'] }}</td>
+                                        <td class="py-3 pr-4 text-ink">{{ $row['client'] ?? __('без клиента') }}</td>
                                         <td class="py-3 pr-4">
                                             @if ($row['status'] !== null)
                                                 <x-order-status-badge :status="$row['status']" />
                                             @endif
                                         </td>
-                                        <td class="py-3 whitespace-nowrap text-gray-700 dark:text-gray-300">{{ $created($row['created_at']) }}</td>
+                                        <td class="py-3 whitespace-nowrap text-ink">{{ $created($row['created_at']) }}</td>
 
                                         @if ($hasTotals)
-                                            <td class="py-3 whitespace-nowrap text-right text-gray-800 dark:text-gray-200">
+                                            <td class="py-3 whitespace-nowrap text-right text-ink">
                                                 {{ array_key_exists('total', $row) ? $money($row['total']) : '—' }}
                                             </td>
                                         @endif
 
                                         @if ($hasMargins)
-                                            <td class="py-3 whitespace-nowrap text-right {{ $low ? 'font-medium text-red-600 dark:text-red-400' : 'text-gray-800 dark:text-gray-200' }}">
+                                            <td class="py-3 whitespace-nowrap text-right {{ $low ? 'font-medium text-status-danger' : 'text-ink' }}">
                                                 {{ $row['margin'] === null ? '—' : $marginPct($row['margin']) }}
                                             </td>
                                         @endif
@@ -192,8 +192,8 @@
 
                                     {{-- Правило 4 (спека §5): цена с наценкой рядом с низкомаржинальным заказом --}}
                                     @if ($low && array_key_exists('suggested_price', $row))
-                                        <tr class="bg-amber-50 dark:bg-amber-900/40">
-                                            <td colspan="{{ $columns }}" class="py-2 pr-4 text-xs text-amber-800 dark:text-amber-200">
+                                        <tr class="bg-status-warning/10">
+                                            <td colspan="{{ $columns }}" class="py-2 pr-4 text-xs text-status-warning">
                                                 {{ __('Предложение: цена с наценкой :markup %: :price', ['markup' => $markupPct, 'price' => $money($row['suggested_price'])]) }}
                                             </td>
                                         </tr>
@@ -207,14 +207,14 @@
 
             {{-- Разбивка раскрытого заказа (?order=ID, спека §8.5) --}}
             @if ($breakdown !== null)
-                <div class="p-4 sm:p-8 bg-white dark:bg-gray-800 shadow sm:rounded-lg">
+                <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div class="min-w-0">
-                            <h3 class="font-semibold text-lg text-gray-900 dark:text-gray-100">
+                            <h3 class="font-semibold text-lg text-ink">
                                 {{ __('Разбивка заказа :number', ['number' => $breakdown['number']]) }}
                             </h3>
 
-                            <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                            <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-ink-secondary">
                                 @if ($breakdown['status'] !== null)
                                     <x-order-status-badge :status="$breakdown['status']" />
                                 @endif
@@ -227,12 +227,12 @@
 
                         <div class="flex flex-wrap items-center gap-4 shrink-0">
                             <a href="{{ route('orders.show', $breakdown['order_id']) }}"
-                               class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline">
+                               class="text-sm text-brand-orange hover:underline">
                                 {{ __('Открыть карточку заказа') }}
                             </a>
 
                             <a href="{{ $screenUrl() }}"
-                               class="text-sm text-gray-500 dark:text-gray-400 underline hover:text-gray-700 dark:hover:text-gray-300">
+                               class="text-sm text-ink-secondary underline hover:text-ink">
                                 {{ __('Скрыть разбивку') }}
                             </a>
                         </div>
@@ -241,71 +241,71 @@
                     {{-- Итоги заказа: по наличию ключей (права применены на сервере) --}}
                     <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         @if (array_key_exists('total', $breakdown))
-                            <div class="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                                <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Выручка') }}</div>
-                                <div class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $money($breakdown['total']) }}</div>
+                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                <div class="text-xs text-ink-secondary">{{ __('Выручка') }}</div>
+                                <div class="mt-1 text-lg font-semibold text-ink">{{ $money($breakdown['total']) }}</div>
                             </div>
                         @endif
 
                         @if (array_key_exists('plan_cost', $breakdown))
-                            <div class="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                                <div class="text-xs text-gray-500 dark:text-gray-400">
+                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                <div class="text-xs text-ink-secondary">
                                     {{ __('План') }}
                                     @if ($breakdown['cost_basis'] === 'fact')
                                         ({{ __('списано') }})
                                     @endif
                                 </div>
-                                <div class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $money($breakdown['plan_cost']) }}</div>
+                                <div class="mt-1 text-lg font-semibold text-ink">{{ $money($breakdown['plan_cost']) }}</div>
                             </div>
                         @endif
 
                         @if (array_key_exists('fact_cost', $breakdown))
-                            <div class="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                                <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Факт') }}</div>
-                                <div class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $money($breakdown['fact_cost']) }}</div>
+                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                <div class="text-xs text-ink-secondary">{{ __('Факт') }}</div>
+                                <div class="mt-1 text-lg font-semibold text-ink">{{ $money($breakdown['fact_cost']) }}</div>
                             </div>
 
-                            <div class="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                                <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Отклонение') }}</div>
+                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                <div class="text-xs text-ink-secondary">{{ __('Отклонение') }}</div>
                                 <div class="mt-1 text-lg font-semibold {{ $breakdown['deviation'] > 0
-                                    ? 'text-red-600 dark:text-red-400'
-                                    : ($breakdown['deviation'] < 0 ? 'text-green-700 dark:text-green-400' : 'text-gray-900 dark:text-gray-100') }}">
+                                    ? 'text-status-danger'
+                                    : ($breakdown['deviation'] < 0 ? 'text-status-success' : 'text-ink') }}">
                                     {{ ($breakdown['deviation'] >= 0 ? '+' : '−').$money(abs($breakdown['deviation'])) }}
                                 </div>
                             </div>
                         @endif
 
                         @if (array_key_exists('cost', $breakdown))
-                            <div class="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                                <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Себестоимость') }}</div>
-                                <div class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $money($breakdown['cost']) }}</div>
+                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                <div class="text-xs text-ink-secondary">{{ __('Себестоимость') }}</div>
+                                <div class="mt-1 text-lg font-semibold text-ink">{{ $money($breakdown['cost']) }}</div>
                             </div>
                         @endif
 
                         @if (array_key_exists('profit', $breakdown))
-                            <div class="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                                <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Прибыль') }}</div>
-                                <div class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $money($breakdown['profit']) }}</div>
+                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                <div class="text-xs text-ink-secondary">{{ __('Прибыль') }}</div>
+                                <div class="mt-1 text-lg font-semibold text-ink">{{ $money($breakdown['profit']) }}</div>
                             </div>
                         @endif
 
                         @if (array_key_exists('margin', $breakdown) && $breakdown['margin'] !== null)
-                            <div class="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
-                                <div class="text-xs text-gray-500 dark:text-gray-400">{{ __('Маржа') }}</div>
-                                <div class="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-100">{{ $marginPct($breakdown['margin']) }}</div>
+                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                <div class="text-xs text-ink-secondary">{{ __('Маржа') }}</div>
+                                <div class="mt-1 text-lg font-semibold text-ink">{{ $marginPct($breakdown['margin']) }}</div>
                             </div>
                         @endif
                     </div>
 
-                    <h4 class="mt-6 text-sm font-semibold text-gray-500 dark:text-gray-400">{{ __('Позиции') }}</h4>
+                    <h4 class="mt-6 text-sm font-semibold text-ink-secondary">{{ __('Позиции') }}</h4>
 
                     @if (empty($breakdown['items']))
-                        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Позиций пока нет') }}</p>
+                        <p class="mt-2 text-sm text-ink-secondary">{{ __('Позиций пока нет') }}</p>
                     @else
                         <div class="mt-2 overflow-x-auto">
                             <table class="w-full text-sm">
                                 <thead>
-                                    <tr class="text-left text-xs text-gray-500 dark:text-gray-400">
+                                    <tr class="text-left text-xs text-ink-secondary">
                                         <th class="py-2 pr-4 font-medium">{{ __('Изделие') }}</th>
                                         <th class="py-2 pr-4 font-medium">{{ __('Кол-во') }}</th>
                                         @if ($hasItemPrices)
@@ -320,9 +320,9 @@
                                         @endif
                                     </tr>
                                 </thead>
-                                <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                                <tbody class="divide-y divide-line">
                                     @foreach ($breakdown['items'] as $item)
-                                        <tr class="text-gray-800 dark:text-gray-200">
+                                        <tr class="text-ink">
                                             <td class="py-2 pr-4">{{ $item['product_name'] ?? '—' }}</td>
                                             <td class="py-2 pr-4">{{ $qty($item['qty']) }}</td>
                                             @if ($hasItemPrices)

@@ -80,14 +80,14 @@ class ReportScreensTest extends TestCase
             ->assertSee('31.12.2026')
             ->assertSee($order->number)
             ->assertSee('5 750,00');
-        $this->assertMatchesRegularExpression('#preset=this_month"[^>]*bg-indigo-600#', $response->getContent());
+        $this->assertMatchesRegularExpression('#preset=this_month"[^>]*bg-brand-orange#', $response->getContent());
 
         $response = $this->actAsMember($owner, $tenant)->get('/reports?preset=last_month')->assertOk();
 
         $response->assertSee('01.11.2026')
             ->assertSee('30.11.2026')
             ->assertSee('Заказов в периоде нет');
-        $this->assertMatchesRegularExpression('#preset=last_month"[^>]*bg-indigo-600#', $response->getContent());
+        $this->assertMatchesRegularExpression('#preset=last_month"[^>]*bg-brand-orange#', $response->getContent());
     }
 
     public function test_the_custom_period_takes_dates_from_the_form(): void
@@ -104,7 +104,7 @@ class ReportScreensTest extends TestCase
             ->assertSee('value="2026-12-03"', false)
             ->assertSee($order->number)
             ->assertSee('5 750,00');
-        $this->assertMatchesRegularExpression('#preset=custom"[^>]*bg-indigo-600#', $response->getContent());
+        $this->assertMatchesRegularExpression('#preset=custom"[^>]*bg-brand-orange#', $response->getContent());
 
         // The dates are required: back with the error (the form of the screen).
         $this->actAsMember($owner, $tenant)
@@ -121,7 +121,7 @@ class ReportScreensTest extends TestCase
             ->get('/reports')
             ->assertOk()
             ->assertSee('Предложение: цена с наценкой 30 %: 5 750,00 ₽')
-            ->assertSee('text-red-600', false); // the margin of the order is highlighted
+            ->assertSee('text-status-danger', false); // the margin of the order is highlighted
     }
 
     public function test_a_member_without_finance_rights_sees_no_cost_and_no_profit(): void

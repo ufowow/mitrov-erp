@@ -2,19 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\HomeService;
 use App\Support\TenantContext;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * The dashboard is the orders screen (spec §8.1: orders are the main screen).
+ * «Главная» (MITROV §7): the KPI cards and the recent orders instead of the
+ * redirect to the orders list — the orders screen stays a separate item.
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, TenantContext $context, OrderController $orders): RedirectResponse|JsonResponse|View
-    {
+    public function __invoke(
+        Request $request,
+        TenantContext $context,
+        HomeService $home,
+    ): RedirectResponse|View {
         $membershipCount = $request->user()->memberships()->count();
 
         if ($membershipCount === 0) {
@@ -33,12 +37,6 @@ class DashboardController extends Controller
             }
         }
 
-        // A membership without a role has no orders.view — the empty placeholder
-        // instead of the orders screen.
-        if ($request->user()->scopeFor('orders.view') === null) {
-            return view('dashboard');
-        }
-
-        return $orders->index($request);
+        return view('home', $home->home($request->user(), $context->tenant()));
     }
 }

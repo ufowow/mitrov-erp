@@ -231,58 +231,137 @@
                     </div>
                 @endif
 
-                @if (empty($orders))
-                    <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('Заказов пока нет') }}</p>
-                @else
-                    <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
-                        @foreach ($orders as $row)
-                            @php($overdue = $row['due_date'] !== null && $row['due_date'] < $today)
-                            <li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <a href="{{ route('orders.show', $row['id']) }}"
-                                           class="font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
-                                            {{ $orderTerm }} {{ $row['number'] }}
-                                        </a>
+                {{-- Список — на телефоне (спека §8.1); от 900 px вместо него показывается доска --}}
+                <div class="bs:hidden">
+                    @if (empty($orders))
+                        <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('Заказов пока нет') }}</p>
+                    @else
+                        <ul class="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
+                            @foreach ($orders as $row)
+                                @php($overdue = $row['due_date'] !== null && $row['due_date'] < $today)
+                                <li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <a href="{{ route('orders.show', $row['id']) }}"
+                                               class="font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+                                                {{ $orderTerm }} {{ $row['number'] }}
+                                            </a>
 
-                                        @if ($row['status'] !== null)
-                                            <x-order-status-badge :status="$row['status']" />
-                                        @endif
+                                            @if ($row['status'] !== null)
+                                                <x-order-status-badge :status="$row['status']" />
+                                            @endif
 
-                                        @if ($overdue)
-                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
-                                                {{ __('Просрочен') }}
-                                            </span>
-                                        @endif
+                                            @if ($overdue)
+                                                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                                                    {{ __('Просрочен') }}
+                                                </span>
+                                            @endif
+                                        </div>
+
+                                        <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                            <span>{{ $clients->firstWhere('id', $row['client_id'])?->name ?? __('без клиента') }}</span>
+
+                                            @if ($row['due_date'] !== null)
+                                                <span class="mx-1">·</span>
+                                                <span class="{{ $overdue ? 'text-red-600 dark:text-red-400 font-medium' : '' }}">
+                                                    {{ __('срок') }}: {{ date('d.m.Y', strtotime($row['due_date'])) }}
+                                                </span>
+                                            @endif
+                                        </div>
                                     </div>
 
-                                    <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                        <span>{{ $clients->firstWhere('id', $row['client_id'])?->name ?? __('без клиента') }}</span>
+                                    {{-- Суммы видны только с orders.view scope «all» (критерий 11.5) --}}
+                                    @if ($canPrices)
+                                        <div class="whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
+                                            {{ $money($row['total']) }}
+                                            @if ($row['balance_due'] > 0)
+                                                <span class="text-xs text-gray-500 dark:text-gray-400">
+                                                    ({{ __('остаток') }} {{ $money($row['balance_due']) }})
+                                                </span>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
 
-                                        @if ($row['due_date'] !== null)
-                                            <span class="mx-1">·</span>
-                                            <span class="{{ $overdue ? 'text-red-600 dark:text-red-400 font-medium' : '' }}">
-                                                {{ __('срок') }}: {{ date('d.m.Y', strtotime($row['due_date'])) }}
-                                            </span>
-                                        @endif
+                {{-- Доска по статусам — на компьютере от 900 px (спека §8.1); колонки скроллятся горизонтально --}}
+                <div class="hidden bs:block" data-order-board>
+                    @if (empty($orders))
+                        <p class="mt-4 text-sm text-gray-500 dark:text-gray-400">{{ __('Заказов пока нет') }}</p>
+                    @else
+                        <div class="mt-4 flex items-start gap-3 overflow-x-auto pb-2">
+                            @foreach ($board as $column)
+                                @php($color = $column['status']->color ?? '#9ca3af')
+                                <div class="w-64 shrink-0 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/50"
+                                     data-board-column="{{ $column['status']->key }}">
+                                    {{-- Акцент колонки — цвет статуса (решение 50): альфа-фон и текст того же цвета --}}
+                                    <div class="flex items-center justify-between gap-2 rounded-t-lg px-3 py-2 text-sm font-medium"
+                                         style="background-color: {{ $color }}1a; color: {{ $color }};">
+                                        <span class="truncate">{{ $column['status']->name }}</span>
+                                        <span class="shrink-0 rounded-full bg-white/60 px-2 py-0.5 text-xs dark:bg-gray-800/60">{{ count($column['rows']) }}</span>
+                                    </div>
+
+                                    <div class="space-y-2 p-2">
+                                        @forelse ($column['rows'] as $row)
+                                            @php($overdue = $row['due_date'] !== null && $row['due_date'] < $today)
+                                            <a href="{{ route('orders.show', $row['id']) }}"
+                                               class="block rounded-md border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 hover:border-indigo-300 dark:hover:border-indigo-600 transition ease-in-out duration-150">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="truncate font-medium text-indigo-600 dark:text-indigo-400">
+                                                        {{ $orderTerm }} {{ $row['number'] }}
+                                                    </span>
+
+                                                    @if ($overdue)
+                                                        <span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
+                                                            {{ __('Просрочен') }}
+                                                        </span>
+                                                    @endif
+                                                </div>
+
+                                                <div class="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
+                                                    {{ $clients->firstWhere('id', $row['client_id'])?->name ?? __('без клиента') }}
+                                                </div>
+
+                                                {{-- Позиции кратко: первое изделие и «ещё N» --}}
+                                                @if (! empty($row['items']))
+                                                    <div class="mt-1 truncate text-xs text-gray-600 dark:text-gray-300">
+                                                        {{ $row['items'][0]['product_name'] ?? __('без изделия') }}
+                                                        @if (count($row['items']) > 1)
+                                                            <span class="text-gray-400 dark:text-gray-500">
+                                                                … {{ __('ещё') }} {{ count($row['items']) - 1 }}
+                                                            </span>
+                                                        @endif
+                                                    </div>
+                                                @endif
+
+                                                @if ($row['due_date'] !== null)
+                                                    <div class="mt-1 text-xs {{ $overdue ? 'text-red-600 dark:text-red-400 font-medium' : 'text-gray-500 dark:text-gray-400' }}">
+                                                        {{ __('срок') }}: {{ date('d.m.Y', strtotime($row['due_date'])) }}
+                                                    </div>
+                                                @endif
+
+                                                {{-- Суммы видны только с orders.view scope «all» (критерий 11.5) --}}
+                                                @if ($canPrices)
+                                                    <div class="mt-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                        {{ $money($row['total']) }}
+                                                    </div>
+                                                @endif
+                                            </a>
+                                        @empty
+                                            {{-- Пустая колонка — тонкий плейсхолдер --}}
+                                            <div class="rounded-md border border-dashed border-gray-200 dark:border-gray-700 py-6 text-center text-xs text-gray-400 dark:text-gray-500">
+                                                {{ __('Пусто') }}
+                                            </div>
+                                        @endforelse
                                     </div>
                                 </div>
-
-                                {{-- Суммы видны только с orders.view scope «all» (критерий 11.5) --}}
-                                @if ($canPrices)
-                                    <div class="whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
-                                        {{ $money($row['total']) }}
-                                        @if ($row['balance_due'] > 0)
-                                            <span class="text-xs text-gray-500 dark:text-gray-400">
-                                                ({{ __('остаток') }} {{ $money($row['balance_due']) }})
-                                            </span>
-                                        @endif
-                                    </div>
-                                @endif
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
             </div>
         </div>
     </div>

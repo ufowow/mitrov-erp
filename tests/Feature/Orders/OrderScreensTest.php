@@ -4,6 +4,7 @@ namespace Tests\Feature\Orders;
 
 use App\Models\Client;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\Task;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesOrders;
@@ -165,6 +166,31 @@ class OrderScreensTest extends TestCase
         $this->assertSame(500000, $order->fresh()->prepayment);
     }
 
+    public function test_order_card_links_positions_to_the_product_card(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $executor = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
+        // Заказ назначен исполнителю: с scope «own» он видит карточку.
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 2]], [
+            'assignee_id' => $executor->id,
+        ]);
+
+        // Из позиции — переход в карточку изделия (?edit=ID), назад — «Закрыть» в редакторе (спека §8.1).
+        $this->actAsMember($owner, $tenant)
+            ->get("/orders/{$order->id}")
+            ->assertOk()
+            ->assertSee(route('products.index', ['edit' => $product->id]), false)
+            ->assertSee($product->name);
+
+        // Исполнителю изделия не видны (products.view) — имя без ссылки.
+        $this->actAsMember($executor, $tenant)
+            ->get("/orders/{$order->id}")
+            ->assertOk()
+            ->assertDontSee(route('products.index', ['edit' => $product->id]), false)
+            ->assertSee($product->name);
+    }
+
     public function test_shortage_warnings_are_shown_on_the_card(): void
     {
         [$owner, $tenant] = $this->createWorkspace();
@@ -301,5 +327,85 @@ class OrderScreensTest extends TestCase
             ->assertOk()
             ->assertSee(route('orders.index'), false)
             ->assertSee(route('tasks.index'), false);
+    }
+
+    public function test_board_is_rendered_by_statuses_with_cards(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $second = Product::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Табурет']);
+        $order = $this->createOrder($owner, $tenant, [
+            ['product_id' => $product->id, 'qty' => 1],
+            ['product_id' => $second->id, 'qty' => 1],
+        ]);
+        $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+        $inProgress = $tenant->orderStatuses()->where('key', 'in_progress')->firstOrFail();
+
+        $this->actAsMember($owner, $tenant)
+            ->post("/orders/{$order->id}/status", ['status_id' => $inProgress->id])
+            ->assertRedirect(route('orders.show', $order));
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            // Доска по статусам (спека §8.1): колонки всех статусов мастерской.
+            ->assertSee('data-order-board', false)
+            ->assertSee('data-board-column="new"', false)
+            ->assertSee('data-board-column="in_progress"', false)
+            ->assertSee('data-board-column="shipped"', false)
+            // Карточка: номер, клиент, позиции кратко, сумма.
+            ->assertSee($order->number)
+            ->assertSee('ещё 1')
+            ->assertSee('5 750,00')
+            // Пустая колонка — плейсхолдер.
+            ->assertSee('Пусто');
+    }
+
+    public function test_overdue_filter_applies_to_the_board(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $overdue = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], [
+            'due_date' => now()->subDay()->toDateString(),
+        ]);
+        $inTime = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], [
+            'due_date' => now()->addWeek()->toDateString(),
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/orders?due=overdue')
+            ->assertOk()
+            ->assertSee('data-order-board', false)
+            ->assertSee($overdue->number)
+            ->assertDontSee($inTime->number);
+    }
+
+    public function test_executor_sees_the_board_without_money(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $executor = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
+        $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], [
+            'assignee_id' => $executor->id,
+            'prepayment' => 100000,
+        ]);
+
+        $this->actAsMember($executor, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            ->assertSee('data-order-board', false)
+            ->assertDontSee('5 750,00');
+    }
+
+    public function test_theme_toggle_is_rendered_in_navigation(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            // Переключатель темы (спека §8) — в личных зонах навигации.
+            ->assertSee('data-theme-toggle', false)
+            ->assertSee('Тёмная тема');
     }
 }

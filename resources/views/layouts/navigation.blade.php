@@ -23,8 +23,8 @@
     ));
 @endphp
 
-<!-- Mobile top bar -->
-<div class="lg:hidden sticky top-0 z-30 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
+<!-- Mobile top bar: до 900 px (спека §8 «Навигация» — боковая панель от 900) -->
+<div class="bs:hidden sticky top-0 z-30 bg-white dark:bg-gray-800 border-b border-gray-100 dark:border-gray-700">
     <div class="flex justify-between h-14 px-4">
         <div class="flex items-center">
             <a href="{{ route('dashboard') }}">
@@ -49,6 +49,7 @@
                 <x-dropdown-link :href="route('notification-prefs.index')">
                     Уведомления
                 </x-dropdown-link>
+                <x-theme-toggle variant="dropdown" />
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <x-dropdown-link :href="route('logout')"
@@ -61,8 +62,8 @@
     </div>
 </div>
 
-<!-- Desktop sidebar -->
-<aside class="hidden lg:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-white dark:bg-gray-800 border-e border-gray-100 dark:border-gray-700">
+<!-- Desktop sidebar: включается от 900 px (bs, спека §8 «Навигация»), решение 10 заменено -->
+<aside class="hidden bs:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-white dark:bg-gray-800 border-e border-gray-100 dark:border-gray-700">
     <div class="h-16 flex items-center px-6 border-b border-gray-100 dark:border-gray-700">
         <a href="{{ route('dashboard') }}">
             <x-application-logo class="block h-9 w-auto fill-current text-gray-800 dark:text-gray-200" />
@@ -101,6 +102,8 @@
             <x-nav-icon name="notifications" class="h-5 w-5 shrink-0" />
             Уведомления
         </a>
+        {{-- Тема (спека §8): переключатель светлой/тёмной в личных зонах навигации --}}
+        <x-theme-toggle />
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <a href="{{ route('logout') }}"
@@ -115,8 +118,8 @@
     </div>
 </aside>
 
-<!-- Mobile bottom navigation -->
-<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700 pb-[env(safe-area-inset-bottom)]">
+<!-- Mobile bottom navigation: до 900 px -->
+<nav class="bs:hidden fixed bottom-0 inset-x-0 z-30 bg-white dark:bg-gray-800 border-t border-gray-100 dark:border-gray-700 pb-[env(safe-area-inset-bottom)]">
     <div class="grid grid-cols-5">
         @foreach ($mobileItems as $item)
             <a href="{{ $item['href'] }}"

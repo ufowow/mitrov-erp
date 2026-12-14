@@ -7,6 +7,9 @@
 
         <title>{{ config('app.name', 'Цех.Учёт') }}</title>
 
+        {{-- Тема (спека §8): тот же head-скрипт, что и на гостевых страницах --}}
+        <x-theme-init />
+
         <!-- Fonts -->
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
@@ -27,8 +30,8 @@
                 </header>
             @endisset
 
-            <!-- Page Content -->
-            <main class="lg:pl-64 pb-20 lg:pb-0">
+            <!-- Page Content: от 900 px страница сдвинута под боковую панель (bs) -->
+            <main class="bs:pl-64 pb-20 bs:pb-0">
                 {{ $slot }}
             </main>
         </div>

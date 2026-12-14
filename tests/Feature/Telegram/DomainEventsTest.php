@@ -37,6 +37,12 @@ class DomainEventsTest extends TestCase
     {
         parent::setUp();
 
+        // The clock is frozen in the quiet hours (21:00–08:00 of the
+        // workspace): the instant rows stay «pending» until work()/workOne()
+        // launches them by hand, so the order of the messages in the fake
+        // transport does not depend on the wall clock of the machine.
+        $this->travelTo(Carbon::parse('2026-12-15 01:30'));
+
         $this->transport = new FakeTelegramTransport;
         $this->app->instance(\App\Services\Telegram\TelegramTransport::class, $this->transport);
     }

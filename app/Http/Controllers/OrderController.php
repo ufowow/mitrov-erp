@@ -297,11 +297,16 @@ class OrderController extends Controller
     protected function listView(Request $request, ?Authenticatable $user, Collection $orders): array
     {
         $canPrices = $this->seesOrderPrices($user);
+        $rows = $orders->map(fn (Order $order) => $this->presentOrder($order, $user))->all();
+        $statuses = $this->requireTenant()->orderStatuses()->orderBy('position')->get();
 
         return [
-            'orders' => $orders->map(fn (Order $order) => $this->presentOrder($order, $user))->all(),
+            'orders' => $rows,
+            // The board columns (spec §8.1) reuse the same presented rows as the
+            // list — one query, the grouping is in memory.
+            'board' => $this->board($rows, $statuses),
             'metrics' => $this->metrics($orders, $canPrices),
-            'statuses' => $this->requireTenant()->orderStatuses()->orderBy('position')->get(),
+            'statuses' => $statuses,
             'clients' => Client::query()->orderBy('name')->get(),
             'products' => Product::query()->orderBy('name')->get(),
             // The objects of service for the creation form (spec §4.3): they are
@@ -314,6 +319,38 @@ class OrderController extends Controller
             'statusFilter' => (string) $request->input('status', ''),
             'dueFilter' => (string) $request->input('due', ''),
         ];
+    }
+
+    /**
+     * Columns of the status board (spec §8.1): every status of the workspace
+     * by `position`, inside each column — the orders of this status; overdue
+     * on top, then by the due date (undated last), then by the number. The
+     * filters are already applied to the rows on the query level, so the
+     * board shows the same orders as the list.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  Collection<int, OrderStatus>  $statuses
+     * @return array<int, array{status: OrderStatus, rows: array<int, array<string, mixed>>}>
+     */
+    protected function board(array $rows, Collection $statuses): array
+    {
+        $today = now()->toDateString();
+
+        return $statuses
+            ->map(fn (OrderStatus $status) => [
+                'status' => $status,
+                'rows' => collect($rows)
+                    ->filter(fn (array $row) => ($row['status']['id'] ?? null) === $status->id)
+                    ->sortBy([
+                        // Overdue first, then by the term: undated last.
+                        fn (array $row) => $row['due_date'] !== null && $row['due_date'] < $today ? 0 : 1,
+                        fn (array $row) => $row['due_date'] ?? '9999-12-31',
+                        fn (array $row) => $row['number'],
+                    ])
+                    ->values()
+                    ->all(),
+            ])
+            ->all();
     }
 
     /**
@@ -359,6 +396,9 @@ class OrderController extends Controller
             // it the links are not rendered at all (a storekeeper sees orders
             // but not the documents).
             'canViewDocuments' => $user?->scopeFor('documents.view') !== null,
+            // The link «из позиции в карточку изделия» (spec §8.1) follows
+            // products.view: an executor sees the name as plain text.
+            'canProducts' => $user?->scopeFor('products.view') !== null,
         ];
     }
 

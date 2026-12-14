@@ -9,10 +9,18 @@ export default {
         './resources/views/**/*.blade.php',
     ],
 
+    // Тёмная тема — переключателем (спека §8), класс `.dark` на <html>, не media-режим ОС.
+    darkMode: 'class',
+
     theme: {
         extend: {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+            },
+            // Боковая панель включается от 900 px (спека §8 «Навигация»);
+            // bs (before-sidebar) заменяет lg только в разметке навигации.
+            screens: {
+                bs: '900px',
             },
         },
     },

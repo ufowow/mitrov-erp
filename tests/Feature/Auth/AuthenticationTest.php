@@ -17,6 +17,16 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_login_screen_initialises_the_theme(): void
+    {
+        // Тема (спека §8): head-скрипт ставит класс .dark и на гостевых страницах,
+        // иначе вход после тёмной темы мигает светлыми стилями.
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee("localStorage.getItem('theme')", false)
+            ->assertSee("classList.toggle('dark'", false);
+    }
+
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
         $user = User::factory()->create();

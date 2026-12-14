@@ -118,31 +118,43 @@
                 @if (empty($order['items']))
                     <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ __('Позиций пока нет') }}</p>
                 @else
-                    <table class="mt-2 w-full text-sm">
-                        <thead>
-                            <tr class="text-left text-xs text-gray-500 dark:text-gray-400">
-                                <th class="py-2 font-medium">{{ __('Изделие') }}</th>
-                                <th class="py-2 font-medium">{{ __('Кол-во') }}</th>
-                                @if ($canPrices)
-                                    <th class="py-2 font-medium">{{ __('Цена') }}</th>
-                                    <th class="py-2 font-medium text-right">{{ __('Сумма') }}</th>
-                                @endif
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
-                            @foreach ($order['items'] as $item)
-                                <tr class="text-gray-800 dark:text-gray-200">
-                                    <td class="py-2 pr-4">{{ $item['product_name'] }}</td>
-                                    <td class="py-2 pr-4">{{ rtrim(rtrim(number_format((float) $item['qty'], 3, ',', ' '), '0'), ',') }}</td>
+                    <div class="mt-2 overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="text-left text-xs text-gray-500 dark:text-gray-400">
+                                    <th class="py-2 font-medium">{{ __('Изделие') }}</th>
+                                    <th class="py-2 font-medium">{{ __('Кол-во') }}</th>
                                     @if ($canPrices)
-                                        <td class="py-2 pr-4">{{ $money($item['unit_price']) }}</td>
-                                        {{-- Сумма строки как на бэкенде: qty × цена, округление до копейки --}}
-                                        <td class="py-2 text-right">{{ $money((int) round($item['unit_price'] * (float) $item['qty'])) }}</td>
+                                        <th class="py-2 font-medium">{{ __('Цена') }}</th>
+                                        <th class="py-2 font-medium text-right">{{ __('Сумма') }}</th>
                                     @endif
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+                                @foreach ($order['items'] as $item)
+                                    <tr class="text-gray-800 dark:text-gray-200">
+                                        <td class="py-2 pr-4">
+                                            {{-- Переход в карточку изделия и назад («Закрыть» в редакторе), спека §8.1 --}}
+                                            @if ($canProducts)
+                                                <a href="{{ route('products.index', ['edit' => $item['product_id']]) }}"
+                                                   class="text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap">
+                                                    {{ $item['product_name'] }}
+                                                </a>
+                                            @else
+                                                {{ $item['product_name'] }}
+                                            @endif
+                                        </td>
+                                        <td class="py-2 pr-4">{{ rtrim(rtrim(number_format((float) $item['qty'], 3, ',', ' '), '0'), ',') }}</td>
+                                        @if ($canPrices)
+                                            <td class="py-2 pr-4">{{ $money($item['unit_price']) }}</td>
+                                            {{-- Сумма строки как на бэкенде: qty × цена, округление до копейки --}}
+                                            <td class="py-2 text-right">{{ $money((int) round($item['unit_price'] * (float) $item['qty'])) }}</td>
+                                        @endif
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
                 @endif
 
                 {{-- Итого, предоплата и остаток — только с orders.view scope «all» (критерий 11.5) --}}

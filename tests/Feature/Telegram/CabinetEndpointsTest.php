@@ -5,6 +5,7 @@ namespace Tests\Feature\Telegram;
 use App\Models\Notification;
 use App\Models\NotificationPref;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
 use Tests\Concerns\CreatesWorkspace;
 use Tests\Support\FakeTelegramTransport;
@@ -24,6 +25,12 @@ class CabinetEndpointsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // The instant messages leave at once only outside the quiet hours
+        // (21:00–08:00 of the workspace): the journal test expects the
+        // «pending» row, so the clock is frozen in the quiet hours — without
+        // this the suite depends on the wall clock of the machine.
+        $this->travelTo(Carbon::parse('2026-12-15 01:30'));
 
         $this->transport = new FakeTelegramTransport;
         $this->app->instance(\App\Services\Telegram\TelegramTransport::class, $this->transport);

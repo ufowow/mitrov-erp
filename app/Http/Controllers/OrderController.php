@@ -255,7 +255,8 @@ class OrderController extends Controller
             'asset_id' => ['nullable', Rule::exists('assets', 'id')->where('tenant_id', $tenant->id)],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('tenant_id', $tenant->id)],
-            'items.*.qty' => ['required', 'numeric', 'gt:0', 'max:999999.999'],
+            // Штуки изделия — целые (фидбек): доли оставлены материалам и операциям.
+            'items.*.qty' => ['required', 'integer', 'min:1', 'max:999999999'],
             'prepayment' => ['nullable', 'integer', 'min:0'],
             'due_date' => ['nullable', 'date'],
             'note' => ['nullable', 'string', 'max:5000'],

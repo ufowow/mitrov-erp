@@ -215,6 +215,111 @@ class ReportScreensTest extends TestCase
         $this->assertSame(0.235, round($breakdown['margin'], 3)); // margin of the order
     }
 
+    public function test_the_top_of_the_products_shows_the_sums_of_the_period(): void
+    {
+        // Этап 14: агрегат позиций заказов — «Стол» 5 750 ₽, «Стол по себестоимости» 4 400 ₽.
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $cheap = $this->cheapProduct($tenant);
+
+        $this->travelTo(Carbon::parse('2026-12-03 12:00:00'));
+        $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+        $this->createOrder($owner, $tenant, [['product_id' => $cheap->id, 'qty' => 1]]);
+        $this->travelTo(Carbon::parse('2026-12-09 12:00:00'));
+
+        $response = $this->actAsMember($owner, $tenant)->get('/reports')->assertOk();
+
+        $content = $response->getContent();
+        $tablePos = mb_strpos($content, 'Топ изделий');
+        $this->assertNotFalse($tablePos);
+
+        // Спойлер (фидбек): секция свёрнута, пока изделие не выбрано.
+        $this->assertStringContainsString('<details id="top-products"', $content);
+        $this->assertDoesNotMatchRegularExpression('#<details[^>]*\sopen[^>]*>#', $content);
+
+        // Обе позиции блока с суммами позиций; лидер раньше (сортировка по сумме).
+        $table = mb_substr($content, $tablePos);
+        $this->assertStringContainsString('5 750,00', $table);
+        $this->assertStringContainsString('4 400,00', $table);
+        $this->assertLessThan(mb_strpos($table, 'Стол по себестоимости'), mb_strpos($table, 'Стол</a>'));
+
+        // Клик по имени ведёт на продажи одного изделия с тем же периодом.
+        $this->assertStringContainsString('product='.$product->id, $table);
+    }
+
+    public function test_the_product_filter_of_the_deep_link_shows_the_single_product(): void
+    {
+        // Этап 14: кнопка «Продажи» в карточке изделия ведёт сюда с ?product=ID.
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $cheap = $this->cheapProduct($tenant);
+
+        $this->travelTo(Carbon::parse('2026-12-03 12:00:00'));
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+        $cheapOrder = $this->createOrder($owner, $tenant, [['product_id' => $cheap->id, 'qty' => 1]]);
+        $this->travelTo(Carbon::parse('2026-12-09 12:00:00'));
+
+        $filtered = $this->actAsMember($owner, $tenant)
+            ->get('/reports?product='.$product->id)
+            ->assertOk()
+            ->assertSee('Продажи: Стол')
+            ->assertSee('5 750,00')
+            ->assertSee('Показать все изделия')
+            // Фидбек: сброс фильтра без перезагрузки — fetch той же страницы,
+            // спойлер не закрывается (меняются только внутренности блоков).
+            ->assertSee('x-on:click.prevent="showAll($event)"', false)
+            ->assertSee('getElementById(\'report-orders\')', false)
+            // Пресеты периода сохраняют фильтр изделия.
+            ->assertSee('preset=this_month&amp;product='.$product->id, false)
+            // Список заказов фильтруется по изделию (фидбек): только заказы с ним.
+            ->assertSee($order->number)
+            ->assertDontSee($cheapOrder->number)
+            ->assertDontSee('Стол по себестоимости');
+
+        // Спойлер раскрыт под фильтром, секция выбранного изделия открыта.
+        $this->assertMatchesRegularExpression('#<details id="top-products"[^>]*\sopen[^>]*>#', $filtered->getContent());
+
+        // Сброс фильтра возвращает топ и все заказы периода.
+        $this->actAsMember($owner, $tenant)
+            ->get('/reports?preset=custom&from=2026-12-01&to=2026-12-31')
+            ->assertOk()
+            ->assertSee('Топ изделий')
+            ->assertSee('Стол по себестоимости')
+            ->assertSee($cheapOrder->number);
+    }
+
+    public function test_a_product_of_another_workspace_is_not_found(): void
+    {
+        // Изоляция (spec §13): чужое изделие в deep link не открывается.
+        [$owner, $tenant] = $this->createWorkspace();
+        [, $otherTenant] = $this->createWorkspace();
+        [$otherProduct] = $this->createPricedProduct($otherTenant);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/reports?product='.$otherProduct->id)
+            ->assertNotFound();
+    }
+
+    public function test_the_sales_button_of_the_product_card_follows_the_finance_right(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+
+        // Владелец с finance.reports: карточка получает флаг кнопки.
+        $this->actAsMember($owner, $tenant)
+            ->getJson('/products/'.$product->id)
+            ->assertOk()
+            ->assertJsonPath('data.can_see_sales', true);
+
+        // Исполнитель с products.view, но без finance.reports — флага нет.
+        $executor = $this->memberWithRole($tenant, ['products.view' => 'all', 'orders.view' => 'own']);
+
+        $this->actAsMember($executor, $tenant)
+            ->getJson('/products/'.$product->id)
+            ->assertOk()
+            ->assertJsonPath('data.can_see_sales', false);
+    }
+
     public function test_the_reports_navigation_is_active(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

@@ -78,4 +78,25 @@ class OrderValidationErrorRenderTest extends TestCase
             ->assertSee('Выберите изделие в позиции.')
             ->assertDontSee('items.0');
     }
+
+    public function test_a_fractional_qty_of_a_position_is_rejected(): void
+    {
+        // Штуки изделия — целые (фидбек): «1.002» в форме больше не проходит.
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+
+        $this->actAsMember($owner, $tenant)
+            ->post('/orders', [
+                'client_id' => Client::factory()->create(['tenant_id' => $tenant->id])->id,
+                'items' => [['product_id' => $product->id, 'qty' => '1.002']],
+            ], ['referer' => route('orders.index')])
+            ->assertSessionHasErrors('items.0.qty');
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            ->assertSee('должно быть целым числом.');
+
+        $this->assertSame(0, $tenant->orders()->count());
+    }
 }

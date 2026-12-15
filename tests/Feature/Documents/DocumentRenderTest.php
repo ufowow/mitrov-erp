@@ -94,7 +94,10 @@ class DocumentRenderTest extends TestCase
     {
         [$owner, $tenant] = $workspace = $this->createWorkspace();
         [$product] = $this->createPricedProduct($tenant);
-        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 2.5]]);
+        // Доли в позициях больше не создаются (штуки — целые), но остались в
+        // старых заказах — рендер должен показывать их как на экранах.
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 3]]);
+        $order->items()->update(['qty' => 2.5]);
         $template = $tenant->documentTemplates()->where('type', 'act')->firstOrFail();
 
         $html = app(DocumentService::class)->renderTemplate($template, $order);

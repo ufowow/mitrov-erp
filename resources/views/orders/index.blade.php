@@ -210,7 +210,8 @@
                                                 @endforeach
                                             </select>
 
-                                            <input type="number" :name="`items[${index}][qty]`" min="0" step="0.001" x-model.number="row.qty" title="Количество"
+                                            {{-- Штуки изделия — только целые (фидбек): браузер не пропустит дробь --}}
+                                            <input type="number" :name="`items[${index}][qty]`" min="1" step="1" x-model.number="row.qty" title="Количество"
                                                    class="w-24 shrink-0 rounded-md border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand shadow-sm" />
 
                                             <button type="button" @click="removeRow(index)" title="Убрать строку"

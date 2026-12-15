@@ -445,6 +445,9 @@ class ProductController extends Controller
         $data = [
             // Право на редактирование нужно карточке на клиенте: она решает по нему, показывать ли «Изменить»/«Удалить».
             'can_edit' => (bool) $user?->can('products.edit'),
+            // Продажи изделия (этап 14) — подраздел отчёта «Прибыль»: весь экран
+            // финансовый, кнопка появляется только с finance.reports (spec §6.3).
+            'can_see_sales' => (bool) $user?->can('finance.reports'),
             'id' => $product->id,
             'name' => $product->name,
             'description' => $product->description,

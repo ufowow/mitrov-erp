@@ -60,6 +60,12 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
         @break
+    @case('more')
+        {{-- «Ещё» — остальные пункты навигации на мобильной (фидбек п. 14) --}}
+        <svg class="{{ $attributes->get('class', 'h-5 w-5') }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM12.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0zM18.75 12a.75.75 0 11-1.5 0 .75.75 0 011.5 0z" />
+        </svg>
+        @break
     @case('notifications')
         {{-- Колокольчик личного кабинета уведомлений (спека §15.4) --}}
         <svg class="{{ $attributes->get('class', 'h-5 w-5') }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">

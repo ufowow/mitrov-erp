@@ -13,6 +13,6 @@
         </svg>
         <input type="search" name="q" value="{{ request('q') }}" x-ref="input"
                placeholder="{{ __('Поиск: заказы, клиенты, изделия… (Ctrl+K)') }}"
-               class="w-full rounded-lg border-line-input bg-surface-app py-1.5 ps-9 pe-3 text-sm text-ink placeholder:text-ink-secondary focus:border-brand focus:ring-brand focus:ring-1" />
+               class="w-full rounded-lg border-line-input bg-surface-app py-2 ps-9 pe-3 text-sm text-ink placeholder:text-ink-secondary focus:border-brand focus:ring-brand focus:ring-1" />
     </div>
 </form>

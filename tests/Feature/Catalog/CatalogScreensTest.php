@@ -39,7 +39,8 @@ class CatalogScreensTest extends TestCase
             ->assertSee('Клиенты')
             ->assertSee('Иван Петров')
             ->assertSee('Добавить')
-            ->assertSee(route('clients.index', ['edit' => $client->id]));
+            // Правка клиента — из карточки (?edit собирается на клиенте).
+            ->assertSee('/clients?edit=', false);
 
         $this->actAsMember($owner, $tenant)
             ->get('/stock')
@@ -153,13 +154,15 @@ class CatalogScreensTest extends TestCase
 
     public function test_client_row_opens_the_view_modal(): void
     {
-        // Фидбек п. 8: клик по строке клиента — просмотр в модалке, как у изделий;
-        // редактирование остаётся на странице (?edit=ID).
+        // Фидбек п. 8: клик по строке клиента — просмотр в модалке с заметкой;
+        // «Изменить» и «Удалить» — внутри модалки (route с плейсхолдером :id,
+        // конкретный id подставляется на клиенте), кнопок в строках нет.
         [$owner, $tenant] = $this->createWorkspace();
         $client = Client::factory()->create([
             'tenant_id' => $tenant->id,
             'name' => 'Иван Петров',
             'phone' => '+7 900 123-45-67',
+            'note' => 'Позвонить перед отгрузкой',
         ]);
 
         $this->actAsMember($owner, $tenant)
@@ -168,10 +171,16 @@ class CatalogScreensTest extends TestCase
             // Строка кликабельна, модалка слушает событие.
             ->assertSee("open-client-card', {$client->id}", false)
             ->assertSee('x-on:open-client-card.window', false)
-            // Данные клиента едут в модалку со страницы.
+            // Данные клиента едут в модалку со страницы, заметка тоже
+            // (кириллица в payload экранирована @js — проверяем поле note).
             ->assertSee('+7 900 123-45-67', false)
-            // Редактирование не переехало в модалку — ссылка ?edit на месте.
-            ->assertSee(route('clients.index', ['edit' => $client->id]));
+            ->assertSee('note', false)
+            // Кнопка «Изменить» в модалке ведёт на страницу правки (?edit собирается на клиенте).
+            ->assertSee("/clients?edit=' + current.id", false)
+            // Удаление — тоже в модалке, форма DELETE с плейсхолдером вместо id.
+            ->assertSee(route('clients.destroy', ':id'), false)
+            // В строках списка кнопок нет: конкретный URL удаления не встречается.
+            ->assertDontSee(route('clients.destroy', $client), false);
     }
 
     public function test_stock_forms_use_half_unit_steps_for_price_and_quantities(): void

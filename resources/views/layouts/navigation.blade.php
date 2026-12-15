@@ -24,6 +24,12 @@
         $navItems,
         fn (array $item) => in_array($item['key'], ['orders', 'products', 'stock', 'reports', 'documents'], true),
     ));
+    // «Ещё» (фидбек п. 14): остальные пункты — в шторке над нижней панелью, по тем же правам.
+    $moreItems = array_values(array_filter(
+        $navItems,
+        fn (array $item) => ! in_array($item['key'], ['orders', 'products', 'stock', 'reports', 'documents'], true),
+    ));
+    $moreActive = (bool) array_filter($moreItems, fn (array $item) => $item['active']);
 @endphp
 
 <!-- Mobile top bar: до 900 px (спека §8 «Навигация» — боковая панель от 900) -->
@@ -43,6 +49,9 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                 </svg>
             </a>
+
+            {{-- Тема: сайдбар от 900 px скрыт, на мобильной переключатель здесь --}}
+            <x-theme-toggle variant="icon" />
 
             <x-user-menu />
         </div>
@@ -73,8 +82,9 @@
         @endforeach
     </div>
 
-    <div class="px-2 py-4 space-y-1 border-t border-white/10">
-        {{-- Свернуть панель: состояние в sessionStorage, паддинг контента связан через Alpine (MITROV §3) --}}
+    <div class="px-2 py-4">
+        {{-- Свернуть панель: состояние в sessionStorage, паддинг контента связан через Alpine (MITROV §3).
+             Фидбек п. 14: уведомления/тема/выход — в меню пользователя, из сайдбара убраны. --}}
         <button type="button"
                 @click="nav = ! nav; sessionStorage.setItem('mitrov.nav', nav ? '1' : '0')"
                 title="{{ __('Свернуть панель') }}"
@@ -89,48 +99,30 @@
             <span class="whitespace-nowrap" x-show="!nav">{{ __('Свернуть панель') }}</span>
         </button>
 
-        {{-- Пользователь: в свёрнутом виде — только инициал --}}
-        <a href="{{ route('profile.edit') }}" title="{{ Auth::user()->name }}"
-           class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-nav-text hover:bg-white/5 hover:text-white transition ease-in-out duration-150"
-           :class="nav ? 'justify-center' : ''">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-orange text-sm font-bold text-[#171717]">
-                {{ mb_strtoupper(mb_substr(Auth::user()->name, 0, 1)) }}
-            </span>
-            <span class="min-w-0" x-show="!nav">
-                <span class="block truncate font-medium text-white">{{ Auth::user()->name }}</span>
-                <span class="block truncate text-xs text-nav-muted">{{ Auth::user()->email }}</span>
-            </span>
-        </a>
-        {{-- Личный кабинет уведомлений (спека §15.4): в блоке пользователя, не в тенантных пунктах сайдбара --}}
-        <a href="{{ route('notification-prefs.index') }}" title="{{ __('Уведомления') }}"
-           class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ease-in-out duration-150
-                  {{ request()->routeIs('notification-prefs.*') ? 'bg-nav-active text-white' : 'text-nav-text hover:bg-white/5 hover:text-white' }}"
-           :class="nav ? 'justify-center' : ''">
-            <x-nav-icon name="notifications"
-                        class="h-5 w-5 shrink-0 {{ request()->routeIs('notification-prefs.*') ? 'text-brand-orange' : 'text-nav-muted' }}" />
-            <span class="whitespace-nowrap" x-show="!nav">{{ __('Уведомления') }}</span>
-        </a>
-        {{-- Тема (спека §8): переключатель светлой/тёмной в личных зонах навигации --}}
+        {{-- Тема (спека §8): переключатель светлой/тёмной в сайдбаре (фидбек п. 14) --}}
         <x-theme-toggle />
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-            <a href="{{ route('logout') }}"
-               onclick="event.preventDefault(); this.closest('form').submit();"
-               title="{{ __('Выйти') }}"
-               class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-nav-text hover:bg-white/5 hover:text-white transition ease-in-out duration-150"
-               :class="nav ? 'justify-center' : ''">
-                <svg class="h-5 w-5 shrink-0 text-nav-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
-                </svg>
-                <span class="whitespace-nowrap" x-show="!nav">{{ __('Выйти') }}</span>
-            </a>
-        </form>
     </div>
 </aside>
 
 <!-- Mobile bottom navigation: до 900 px -->
-<nav class="bs:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-card border-t border-line pb-[env(safe-area-inset-bottom)]">
-    <div class="grid grid-cols-5">
+<nav x-data="{ more: false }" class="bs:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-card border-t border-line pb-[env(safe-area-inset-bottom)]">
+    {{-- Шторка «Ещё» (фидбек п. 14): пункты, не поместившиеся в нижнюю панель --}}
+    <div x-show="more" x-cloak
+         class="absolute bottom-full inset-x-2 mb-2 rounded-lg border border-line bg-surface-card p-2 shadow-xl">
+        <div class="grid grid-cols-4 gap-1">
+            @foreach ($moreItems as $item)
+                <a href="{{ $item['href'] }}"
+                   @click="more = false"
+                   class="flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-[11px] font-medium transition ease-in-out duration-150
+                          {{ $item['active'] ? 'bg-brand-tint text-brand-orange' : 'text-ink-secondary hover:bg-surface-hover hover:text-ink' }}">
+                    <x-nav-icon :name="$item['key']" class="h-5 w-5" />
+                    {{ $item['label'] }}
+                </a>
+            @endforeach
+        </div>
+    </div>
+
+    <div class="grid grid-cols-6">
         @foreach ($mobileItems as $item)
             <a href="{{ $item['href'] }}"
                class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition ease-in-out duration-150
@@ -139,5 +131,12 @@
                 {{ $item['label'] }}
             </a>
         @endforeach
+
+        <button type="button" @click="more = ! more"
+                class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition ease-in-out duration-150
+                       {{ $moreActive ? 'text-brand-orange' : 'text-ink-secondary' }}">
+            <x-nav-icon name="more" class="h-6 w-6" />
+            {{ __('Ещё') }}
+        </button>
     </div>
 </nav>

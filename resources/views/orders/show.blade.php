@@ -296,9 +296,9 @@
                 @if (empty($tasks))
                     <p class="mt-4 text-sm text-ink-secondary">{{ __('Заданий пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-line">
+                    <ul class="mt-4 space-y-2">
                         @foreach ($tasks as $task)
-                            <li class="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
+                            <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                                 <div class="min-w-0">
                                     <div class="font-medium text-ink">{{ $task['title'] }}</div>
                                     <div class="mt-0.5 text-xs text-ink-secondary">
@@ -368,9 +368,9 @@
                         @if ($documents->isEmpty())
                             <p class="mt-4 text-sm text-ink-secondary">{{ __('Документов пока нет') }}</p>
                         @else
-                            <ul class="mt-4 divide-y divide-line">
+                            <ul class="mt-4 space-y-2">
                                 @foreach ($documents as $document)
-                                    <li class="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
+                                    <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                                         <div class="min-w-0">
                                             <div class="flex flex-wrap items-center gap-2">
                                                 <span class="font-medium text-ink">{{ $document->number }}</span>

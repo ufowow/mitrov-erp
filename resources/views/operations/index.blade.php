@@ -57,9 +57,9 @@
                 @if ($operations->isEmpty())
                     <p class="mt-4 text-sm text-ink-secondary">{{ __('Операций пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-line">
+                    <ul class="mt-4 space-y-2">
                         @foreach ($operations as $operation)
-                            <li class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                            <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover sm:flex-row sm:items-center sm:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="font-medium text-ink">{{ $operation->name }}</span>

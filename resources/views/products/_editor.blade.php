@@ -245,9 +245,10 @@
 
                     <div class="mt-2 space-y-2">
                         <template x-for="(row, index) in rows" :key="row.uid">
-                            <div class="flex items-center gap-2">
+                            {{-- На мобильном select на всю ширину, количество и «×» — строкой ниже --}}
+                            <div class="flex flex-wrap items-center gap-2">
                                 <select :name="`materials[${index}][material_id]`" x-model="row.material_id" @change="recalc()"
-                                        class="min-w-0 flex-1 border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
+                                        class="min-w-0 w-full sm:w-auto sm:flex-1 border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
                                     <option value="">{{ __('Выберите материал') }}</option>
                                     @foreach ($materials as $option)
                                         <option value="{{ $option->id }}">{{ $option->name }} ({{ $option->unit }})</option>
@@ -259,7 +260,7 @@
                                        class="w-24 shrink-0 rounded-md border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand shadow-sm" />
 
                                 <button type="button" @click="removeRow('rows', index)" title="Убрать строку"
-                                        class="shrink-0 text-ink-secondary hover:text-status-danger">×</button>
+                                        class="flex h-8 w-8 shrink-0 items-center justify-center text-ink-secondary hover:text-status-danger">×</button>
                             </div>
                         </template>
                     </div>
@@ -278,9 +279,10 @@
 
                     <div class="mt-2 space-y-2">
                         <template x-for="(row, index) in opRows" :key="row.uid">
-                            <div class="flex items-center gap-2">
+                            {{-- На мобильном select на всю ширину, количество и «×» — строкой ниже --}}
+                            <div class="flex flex-wrap items-center gap-2">
                                 <select :name="`operations[${index}][operation_id]`" x-model="row.operation_id" @change="recalc()"
-                                        class="min-w-0 flex-1 border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
+                                        class="min-w-0 w-full sm:w-auto sm:flex-1 border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
                                     <option value="">{{ __('Выберите операцию') }}</option>
                                     @foreach ($operations as $option)
                                         <option value="{{ $option->id }}">{{ $option->name }} ({{ $option->unit }})</option>
@@ -292,7 +294,7 @@
                                        class="w-24 shrink-0 rounded-md border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand shadow-sm" />
 
                                 <button type="button" @click="removeRow('opRows', index)" title="Убрать строку"
-                                        class="shrink-0 text-ink-secondary hover:text-status-danger">×</button>
+                                        class="flex h-8 w-8 shrink-0 items-center justify-center text-ink-secondary hover:text-status-danger">×</button>
                             </div>
                         </template>
                     </div>

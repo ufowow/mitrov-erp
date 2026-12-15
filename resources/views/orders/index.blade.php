@@ -250,10 +250,10 @@
                     @if (empty($orders))
                         <p class="mt-4 text-sm text-ink-secondary">{{ __('Заказов пока нет') }}</p>
                     @else
-                        <ul class="mt-4 divide-y divide-line">
+                        <ul class="mt-4 space-y-2">
                             @foreach ($orders as $row)
                                 @php($overdue = $row['due_date'] !== null && $row['due_date'] < $today)
-                                <li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+                                <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <a href="{{ route('orders.show', $row['id']) }}"
@@ -409,7 +409,8 @@
                                     <div class="flex items-center justify-between gap-2 rounded-t-lg px-3 py-2 text-sm font-medium"
                                          style="background-color: {{ $color }}1a; color: {{ $color }};">
                                         <span class="truncate">{{ $column['status']->name }}</span>
-                                        <span data-board-count class="shrink-0 rounded-full bg-white/60 px-2 py-0.5 text-xs bg-surface-app/60">{{ count($column['rows']) }}</span>
+                                        {{-- Текст счётчика — серый фон тёмной темы (#101114), читается на светлой подложке (фидбек) --}}
+                                        <span data-board-count class="shrink-0 rounded-full bg-white/60 px-2 py-0.5 text-xs text-[#101114] bg-surface-app/60">{{ count($column['rows']) }}</span>
                                     </div>
 
                                     <div class="space-y-2 p-2" data-board-cards>

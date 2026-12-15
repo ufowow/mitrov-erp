@@ -530,8 +530,24 @@ class OrderScreensTest extends TestCase
         $this->actAsMember($owner, $tenant)
             ->get('/orders')
             ->assertOk()
-            // Переключатель темы (спека §8) — в личных зонах навигации.
+            // Переключатель темы (спека §8): в сайдбаре и мобильной шапке (FA-иконки).
             ->assertSee('data-theme-toggle', false)
+            ->assertSee('fa-sun', false)
             ->assertSee('Тёмная тема');
+    }
+
+    public function test_the_top_bar_shows_the_user_name_and_role_without_the_sidebar_profile(): void
+    {
+        // Фидбек п. 14: профиль из левого меню убран; в верхней панели — имя и роль.
+        [$owner, $tenant] = $this->createWorkspace();
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            // Имя и роль — в триггере меню пользователя (верхняя панель).
+            ->assertSee($owner->name)
+            ->assertSee('Владелец')
+            // Сайдбарский блок профиля (имя + email) больше не рендерится.
+            ->assertDontSee($owner->email);
     }
 }

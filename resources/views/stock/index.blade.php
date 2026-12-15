@@ -182,9 +182,9 @@
                 @if ($materials->isEmpty())
                     <p class="mt-4 text-sm text-ink-secondary">{{ __('Материалов пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-line">
+                    <ul class="mt-4 space-y-2">
                         @foreach ($materials as $material)
-                            <li class="py-4" x-data="{ adjusting: false }">
+                            <li class="rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover" x-data="{ adjusting: false }">
                                 <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-2">

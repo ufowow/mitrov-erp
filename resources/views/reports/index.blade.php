@@ -134,47 +134,15 @@
             {{-- (фидбек п. 5), данные приходят JSON'ом без перезагрузки страницы. --}}
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg"
                  x-data="{
-                    modal: null,
-                    loading: false,
-                    error: '',
-                    money(kop) {
-                        const [int, frac] = ((Number(kop) || 0) / 100).toFixed(2).split('.');
-                        return int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ',' + frac + ' ₽';
-                    },
-                    marginPct(margin) {
-                        return ((Number(margin) || 0) * 100).toFixed(1).replace('.', ',') + ' %';
-                    },
-                    qtyFmt(value) {
-                        return Number(value).toFixed(3).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
-                    },
-                    createdDate(iso) {
-                        return iso === null || iso === undefined ? '—' : iso.split('-').reverse().join('.');
-                    },
-                    signedMoney(value) {
-                        return (Number(value) >= 0 ? '+' : '−') + this.money(Math.abs(Number(value)));
-                    },
-                    // Факт появляется у заказа после списания — видимость по данным ответа
-                    get hasFacts() { return this.modal !== null && 'fact_cost' in this.modal; },
-                    async open(orderId) {
-                        this.loading = true;
-                        this.error = '';
-                        try {
-                            const res = await fetch('{{ $breakdownUrl }}&order=' + orderId, {
-                                headers: { 'Accept': 'application/json' },
-                            });
-                            if (!res.ok) throw new Error();
-                            this.modal = (await res.json()).breakdown;
-                            this.$dispatch('open-modal', 'report-order');
-                        } catch {
-                            this.error = @js(__('Не удалось открыть разбивку. Обновите страницу и попробуйте ещё раз.'));
-                        } finally {
-                            this.loading = false;
-                        }
+                    // x-modal не наследует состояние страницы (Breeze-компонент со своим
+                    // x-data) — все данные разбивки живут в модалке ниже; страница только
+                    // открывает её и просит загрузку событием.
+                    open(orderId) {
+                        this.$dispatch('open-modal', 'report-order');
+                        this.$dispatch('report-order-load', orderId);
                     },
                  }">
                 <h3 class="font-semibold text-lg text-ink">{{ __('Заказы периода') }}</h3>
-
-                <p x-show="error" x-text="error" x-cloak class="mt-3 text-sm text-status-danger"></p>
 
                 @if (empty($orders))
                     <p class="mt-4 text-sm text-ink-secondary">{{ __('Заказов в периоде нет') }}</p>
@@ -183,15 +151,16 @@
                         <table class="w-full text-sm">
                             <thead>
                                 <tr class="text-left text-xs text-ink-secondary">
-                                    <th class="py-2 pr-4 font-medium">{{ __('Номер') }}</th>
-                                    <th class="py-2 pr-4 font-medium">{{ __('Клиент') }}</th>
-                                    <th class="py-2 pr-4 font-medium">{{ __('Статус') }}</th>
-                                    <th class="py-2 font-medium">{{ __('Создан') }}</th>
+                                    {{-- Фидбек п. 19: колонки разрежены симметричным px-4, крайние прижаты к краям --}}
+                                    <th class="py-2 pl-0 pr-4 font-medium">{{ __('Номер') }}</th>
+                                    <th class="py-2 px-4 font-medium">{{ __('Клиент') }}</th>
+                                    <th class="py-2 px-4 font-medium">{{ __('Статус') }}</th>
+                                    <th class="py-2 px-4 font-medium">{{ __('Создан') }}</th>
                                     @if ($hasTotals)
-                                        <th class="py-2 font-medium text-right">{{ __('Сумма') }}</th>
+                                        <th class="py-2 px-4 font-medium text-right">{{ __('Сумма') }}</th>
                                     @endif
                                     @if ($hasMargins)
-                                        <th class="py-2 font-medium text-right">{{ __('Маржа') }}</th>
+                                        <th class="py-2 pr-0 pl-4 font-medium text-right">{{ __('Маржа') }}</th>
                                     @endif
                                 </tr>
                             </thead>
@@ -203,23 +172,23 @@
                                         @keydown.enter.self.prevent="open({{ $row['id'] }})"
                                         title="{{ __('Показать разбивку') }}"
                                         class="align-top cursor-pointer transition ease-in-out duration-150 hover:bg-surface-hover">
-                                        <td class="py-3 pr-4 font-medium text-ink">{{ $row['number'] }}</td>
-                                        <td class="py-3 pr-4 text-ink">{{ $row['client'] ?? __('без клиента') }}</td>
-                                        <td class="py-3 pr-4">
+                                        <td class="py-3 pl-0 pr-4 whitespace-nowrap font-medium text-ink">{{ $row['number'] }}</td>
+                                        <td class="py-3 px-4 text-ink">{{ $row['client'] ?? __('без клиента') }}</td>
+                                        <td class="py-3 px-4">
                                             @if ($row['status'] !== null)
                                                 <x-order-status-badge :status="$row['status']" />
                                             @endif
                                         </td>
-                                        <td class="py-3 whitespace-nowrap text-ink">{{ $created($row['created_at']) }}</td>
+                                        <td class="py-3 px-4 whitespace-nowrap text-ink">{{ $created($row['created_at']) }}</td>
 
                                         @if ($hasTotals)
-                                            <td class="py-3 whitespace-nowrap text-right text-ink">
+                                            <td class="py-3 px-4 whitespace-nowrap text-right text-ink">
                                                 {{ array_key_exists('total', $row) ? $money($row['total']) : '—' }}
                                             </td>
                                         @endif
 
                                         @if ($hasMargins)
-                                            <td class="py-3 whitespace-nowrap text-right {{ $low ? 'font-medium text-status-danger' : 'text-ink' }}">
+                                            <td class="py-3 pr-0 pl-4 whitespace-nowrap text-right {{ $low ? 'font-medium text-status-danger' : 'text-ink' }}">
                                                 {{ $row['margin'] === null ? '—' : $marginPct($row['margin']) }}
                                             </td>
                                         @endif
@@ -240,12 +209,63 @@
                 @endif
             </div>
 
-            {{-- Разбивка заказа — модалка по клику на строку (фидбек п. 5); данные в Alpine-состоянии `modal` --}}
+            {{-- Разбивка заказа — модалка по клику на строку (фидбек п. 5). Состояние —
+                 своё (x-modal не наследует скоуп страницы): загрузка по событию
+                 report-order-load, панель открыта сразу со спиннером, ошибка — в панели --}}
             <x-modal name="report-order" maxWidth="2xl">
-                <div class="p-6" x-cloak>
+                <div x-cloak
+                     x-data="{
+                        modal: null,
+                        error: '',
+                        money(kop) {
+                            const [int, frac] = ((Number(kop) || 0) / 100).toFixed(2).split('.');
+                            return int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ',' + frac + ' ₽';
+                        },
+                        marginPct(margin) {
+                            return ((Number(margin) || 0) * 100).toFixed(1).replace('.', ',') + ' %';
+                        },
+                        qtyFmt(value) {
+                            return Number(value).toFixed(3).replace(/0+$/, '').replace(/\.$/, '').replace('.', ',');
+                        },
+                        createdDate(iso) {
+                            return iso === null || iso === undefined ? '—' : iso.split('-').reverse().join('.');
+                        },
+                        signedMoney(value) {
+                            return (Number(value) >= 0 ? '+' : '−') + this.money(Math.abs(Number(value)));
+                        },
+                        // Факт появляется у заказа после списания — видимость по данным ответа
+                        get hasFacts() { return this.modal !== null && 'fact_cost' in this.modal; },
+                        async load(orderId) {
+                            this.error = '';
+                            this.modal = null;
+                            try {
+                                const res = await fetch('{{ $breakdownUrl }}&order=' + orderId, {
+                                    headers: { 'Accept': 'application/json' },
+                                });
+                                if (!res.ok) throw new Error('HTTP ' + res.status);
+                                const data = await res.json();
+                                if (! data.breakdown) throw new Error('пустая разбивка');
+                                this.modal = data.breakdown;
+                            } catch (e) {
+                                console.error('Разбивка заказа не открылась:', e);
+                                this.error = @js(__('Не удалось открыть разбивку. Обновите страницу и попробуйте ещё раз.'));
+                            }
+                        },
+                     }"
+                     x-on:report-order-load.window="load($event.detail)">
+                    {{-- Пока разбивка грузится (или не загрузилась) — панель не пустая --}}
+                    <div x-show="modal === null" class="px-5 py-5 text-sm">
+                        <p x-show="! error" class="flex items-center gap-2 text-ink-secondary">
+                            <span class="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-line border-t-brand-orange" aria-hidden="true"></span>
+                            {{ __('Загрузка разбивки…') }}
+                        </p>
+                        <p x-show="error" x-text="error" x-cloak class="text-status-danger"></p>
+                    </div>
+
                     <template x-if="modal !== null">
                         <div>
-                            <div class="flex flex-wrap items-start justify-between gap-3">
+                            {{-- Шапка: номер и статус, клиент и дата, крестик (фидбек п. 20) --}}
+                            <div class="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
                                 <div class="min-w-0">
                                     <h3 class="font-semibold text-lg text-ink">
                                         {{ __('Разбивка заказа') }} <span x-text="modal.number"></span>
@@ -263,115 +283,130 @@
                                         <span>{{ __('создан') }}: <span x-text="createdDate(modal.created_at)"></span></span>
                                     </div>
                                 </div>
+
+                                <button type="button" x-on:click="$dispatch('close-modal', 'report-order')"
+                                        class="shrink-0 text-ink-secondary hover:text-ink" title="{{ __('Закрыть') }}">
+                                    ✕
+                                </button>
                             </div>
 
-                            {{-- Итоги заказа: блоки рендерятся по правам на сервере (11.5 —
-                                 слова и данные не попадают в ответ); «Факт» — по данным ответа --}}
-                            <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                @if ($hasTotals)
-                                    <div class="p-3 bg-surface-hover/50 rounded-lg">
-                                        <div class="text-xs text-ink-secondary">{{ __('Выручка') }}</div>
-                                        <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.total)"></div>
-                                    </div>
-                                @endif
+                            <div class="space-y-5 px-5 py-4">
+                                {{-- Итоги заказа: блоки рендерятся по правам на сервере (11.5 —
+                                     слова и данные не попадают в ответ); «Факт» — по данным ответа --}}
+                                <section>
+                                    <h4 class="text-sm font-semibold text-ink-secondary">{{ __('Итоги') }}</h4>
 
-                                @if ($canCost)
-                                    <div class="p-3 bg-surface-hover/50 rounded-lg">
-                                        <div class="text-xs text-ink-secondary">
-                                            {{ __('План') }}
-                                            <span x-show="modal.cost_basis === 'fact'">({{ __('списано') }})</span>
-                                        </div>
-                                        <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.plan_cost)"></div>
-                                    </div>
+                                    <div class="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                        @if ($hasTotals)
+                                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                                <div class="text-xs text-ink-secondary">{{ __('Выручка') }}</div>
+                                                <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.total)"></div>
+                                            </div>
+                                        @endif
 
-                                    <div class="p-3 bg-surface-hover/50 rounded-lg" x-show="hasFacts" x-cloak>
-                                        <div class="text-xs text-ink-secondary">{{ __('Факт') }}</div>
-                                        <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.fact_cost)"></div>
-                                    </div>
+                                        @if ($canCost)
+                                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                                <div class="text-xs text-ink-secondary">
+                                                    {{ __('План') }}
+                                                    <span x-show="modal.cost_basis === 'fact'">({{ __('списано') }})</span>
+                                                </div>
+                                                <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.plan_cost)"></div>
+                                            </div>
 
-                                    <div class="p-3 bg-surface-hover/50 rounded-lg" x-show="hasFacts" x-cloak>
-                                        <div class="text-xs text-ink-secondary">{{ __('Отклонение') }}</div>
-                                        <div class="mt-1 text-lg font-semibold"
-                                             :class="modal.deviation > 0 ? 'text-status-danger' : (modal.deviation < 0 ? 'text-status-success' : 'text-ink')"
-                                             x-text="signedMoney(modal.deviation)"></div>
-                                    </div>
+                                            <div class="p-3 bg-surface-hover/50 rounded-lg" x-show="hasFacts" x-cloak>
+                                                <div class="text-xs text-ink-secondary">{{ __('Факт') }}</div>
+                                                <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.fact_cost)"></div>
+                                            </div>
 
-                                    <div class="p-3 bg-surface-hover/50 rounded-lg">
-                                        <div class="text-xs text-ink-secondary">{{ __('Себестоимость') }}</div>
-                                        <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.cost)"></div>
-                                    </div>
-                                @endif
+                                            <div class="p-3 bg-surface-hover/50 rounded-lg" x-show="hasFacts" x-cloak>
+                                                <div class="text-xs text-ink-secondary">{{ __('Отклонение') }}</div>
+                                                <div class="mt-1 text-lg font-semibold"
+                                                     :class="modal.deviation > 0 ? 'text-status-danger' : (modal.deviation < 0 ? 'text-status-success' : 'text-ink')"
+                                                     x-text="signedMoney(modal.deviation)"></div>
+                                            </div>
 
-                                @if ($canProfit)
-                                    <div class="p-3 bg-surface-hover/50 rounded-lg">
-                                        <div class="text-xs text-ink-secondary">{{ __('Прибыль') }}</div>
-                                        <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.profit)"></div>
-                                    </div>
+                                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                                <div class="text-xs text-ink-secondary">{{ __('Себестоимость') }}</div>
+                                                <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.cost)"></div>
+                                            </div>
+                                        @endif
 
-                                    <div class="p-3 bg-surface-hover/50 rounded-lg" x-show="modal.margin !== null" x-cloak>
-                                        <div class="text-xs text-ink-secondary">{{ __('Маржа') }}</div>
-                                        <div class="mt-1 text-lg font-semibold text-ink" x-text="marginPct(modal.margin)"></div>
+                                        @if ($canProfit)
+                                            <div class="p-3 bg-surface-hover/50 rounded-lg">
+                                                <div class="text-xs text-ink-secondary">{{ __('Прибыль') }}</div>
+                                                <div class="mt-1 text-lg font-semibold text-ink" x-text="money(modal.profit)"></div>
+                                            </div>
+
+                                            <div class="p-3 bg-surface-hover/50 rounded-lg" x-show="modal.margin !== null" x-cloak>
+                                                <div class="text-xs text-ink-secondary">{{ __('Маржа') }}</div>
+                                                <div class="mt-1 text-lg font-semibold text-ink" x-text="marginPct(modal.margin)"></div>
+                                            </div>
+                                        @endif
                                     </div>
-                                @endif
+                                </section>
+
+                                <section>
+                                    <h4 class="text-sm font-semibold text-ink-secondary">{{ __('Позиции') }}</h4>
+
+                                    <div class="mt-2 overflow-x-auto">
+                                        <table class="w-full text-sm">
+                                            <thead>
+                                                <tr class="text-left text-xs text-ink-secondary">
+                                                    {{-- Колонки разрежены симметричным px-4 (фидбек п. 19) --}}
+                                                    <th class="py-2 pl-0 pr-4 font-medium">{{ __('Изделие') }}</th>
+                                                    <th class="py-2 px-4 font-medium">{{ __('Кол-во') }}</th>
+                                                    @if ($hasTotals)
+                                                        <th class="py-2 px-4 font-medium">{{ __('Цена') }}</th>
+                                                        <th class="py-2 px-4 font-medium text-right">{{ __('Сумма') }}</th>
+                                                    @endif
+                                                    @if ($canCost)
+                                                        <th class="py-2 px-4 font-medium text-right">{{ __('Себестоимость') }}</th>
+                                                    @endif
+                                                    @if ($canProfit)
+                                                        <th class="py-2 pr-0 pl-4 font-medium text-right">{{ __('Прибыль') }}</th>
+                                                    @endif
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-line">
+                                                <template x-for="(item, index) in modal.items" :key="index">
+                                                    <tr class="text-ink">
+                                                        <td class="py-2 pl-0 pr-4" x-text="item.product_name ?? '—'"></td>
+                                                        <td class="py-2 px-4" x-text="qtyFmt(item.qty)"></td>
+                                                        @if ($hasTotals)
+                                                            <td class="py-2 px-4 whitespace-nowrap" x-text="'unit_price' in item ? money(item.unit_price) : '—'"></td>
+                                                            <td class="py-2 px-4 whitespace-nowrap text-right" x-text="'line_total' in item ? money(item.line_total) : '—'"></td>
+                                                        @endif
+                                                        @if ($canCost)
+                                                            <td class="py-2 px-4 whitespace-nowrap text-right" x-text="'line_cost' in item ? money(item.line_cost) : '—'"></td>
+                                                        @endif
+                                                        @if ($canProfit)
+                                                            <td class="py-2 pr-0 pl-4 whitespace-nowrap text-right" x-text="'line_profit' in item ? money(item.line_profit) : '—'"></td>
+                                                        @endif
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+
+                                        <p x-show="modal.items.length === 0" class="mt-2 text-sm text-ink-secondary">
+                                            {{ __('Позиций пока нет') }}
+                                        </p>
+                                    </div>
+                                </section>
                             </div>
 
-                            <h4 class="mt-6 text-sm font-semibold text-ink-secondary">{{ __('Позиции') }}</h4>
+                            {{-- Футер: карточка заказа и закрытие --}}
+                            <div class="flex items-center justify-between gap-3 border-t border-line px-5 py-4">
+                                <a :href="modal !== null ? '{{ route('orders.show', ':id') }}'.replace(':id', modal.order_id) : '#'"
+                                   class="text-sm text-brand-orange hover:underline">
+                                    {{ __('Открыть карточку заказа') }}
+                                </a>
 
-                            <div class="mt-2 overflow-x-auto">
-                                <table class="w-full text-sm">
-                                    <thead>
-                                        <tr class="text-left text-xs text-ink-secondary">
-                                            <th class="py-2 pr-4 font-medium">{{ __('Изделие') }}</th>
-                                            <th class="py-2 pr-4 font-medium">{{ __('Кол-во') }}</th>
-                                            @if ($hasTotals)
-                                                <th class="py-2 pr-4 font-medium">{{ __('Цена') }}</th>
-                                                <th class="py-2 pr-4 font-medium text-right">{{ __('Сумма') }}</th>
-                                            @endif
-                                            @if ($canCost)
-                                                <th class="py-2 pr-4 font-medium text-right">{{ __('Себестоимость') }}</th>
-                                            @endif
-                                            @if ($canProfit)
-                                                <th class="py-2 font-medium text-right">{{ __('Прибыль') }}</th>
-                                            @endif
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-line">
-                                        <template x-for="(item, index) in modal.items" :key="index">
-                                            <tr class="text-ink">
-                                                <td class="py-2 pr-4" x-text="item.product_name ?? '—'"></td>
-                                                <td class="py-2 pr-4" x-text="qtyFmt(item.qty)"></td>
-                                                @if ($hasTotals)
-                                                    <td class="py-2 pr-4" x-text="'unit_price' in item ? money(item.unit_price) : '—'"></td>
-                                                    <td class="py-2 pr-4 text-right" x-text="'line_total' in item ? money(item.line_total) : '—'"></td>
-                                                @endif
-                                                @if ($canCost)
-                                                    <td class="py-2 pr-4 text-right" x-text="'line_cost' in item ? money(item.line_cost) : '—'"></td>
-                                                @endif
-                                                @if ($canProfit)
-                                                    <td class="py-2 text-right" x-text="'line_profit' in item ? money(item.line_profit) : '—'"></td>
-                                                @endif
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
-
-                                <p x-show="modal.items.length === 0" class="mt-2 text-sm text-ink-secondary">
-                                    {{ __('Позиций пока нет') }}
-                                </p>
+                                <x-secondary-button type="button" x-on:click="$dispatch('close-modal', 'report-order')">
+                                    {{ __('Закрыть') }}
+                                </x-secondary-button>
                             </div>
                         </div>
                     </template>
-
-                    <div class="mt-6 flex items-center justify-between gap-3">
-                        <a :href="modal !== null ? '{{ route('orders.show', ':id') }}'.replace(':id', modal.order_id) : '#'"
-                           class="text-sm text-brand-orange hover:underline">
-                            {{ __('Открыть карточку заказа') }}
-                        </a>
-
-                        <x-secondary-button type="button" x-on:click="$dispatch('close-modal', 'report-order')">
-                            {{ __('Закрыть') }}
-                        </x-secondary-button>
-                    </div>
                 </div>
             </x-modal>
         </div>

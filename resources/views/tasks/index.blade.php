@@ -21,21 +21,27 @@
             @endif
 
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
-                <div class="flex items-center justify-between gap-3">
-                    <h3 class="font-semibold text-lg text-ink">{{ __('Задания мастерской') }}</h3>
+                <div class="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center sm:gap-3">
+                    <div>
+                        <h3 class="font-semibold text-lg text-ink">{{ __('Задания мастерской') }}</h3>
+                        {{-- Фидбек п. 6: пояснить на экране, что такое задания --}}
+                        <p class="mt-1 text-sm text-ink-secondary">
+                            {{ __('Задание — работа по заказу: менеджер создаёт его в карточке заказа, исполнитель берёт и завершает.') }}
+                        </p>
+                    </div>
 
-                    <a href="{{ route('orders.index') }}"
-                       class="text-sm text-ink-secondary hover:text-ink underline">
+                    {{-- nowrap: ссылка не переносится на узком экране --}}
+                    <a href="{{ route('orders.index') }}" class="whitespace-nowrap text-sm text-ink-secondary underline hover:text-ink">
                         {{ __('К списку заказов') }}
                     </a>
                 </div>
 
                 @if (empty($tasks))
-                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Заданий пока нет') }}</p>
+                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Заданий пока нет — создайте задание из карточки заказа') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-line">
+                    <ul class="mt-4 space-y-2">
                         @foreach ($tasks as $task)
-                            <li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+                            <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="font-medium text-ink">{{ $task['title'] }}</span>
@@ -63,7 +69,7 @@
                                         && ($task['assignee_id'] === null || $task['assignee_id'] === $userId || $scopeTake === 'all'))
                                         <form method="POST" action="{{ route('tasks.take', $task['id']) }}">
                                             @csrf
-                                            <x-secondary-button>{{ __('Взять') }}</x-secondary-button>
+                                            <x-secondary-button type="submit">{{ __('Взять') }}</x-secondary-button>
                                         </form>
                                     @endif
 

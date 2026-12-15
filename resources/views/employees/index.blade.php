@@ -81,9 +81,9 @@
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <h3 class="font-semibold text-lg text-ink">{{ __('Состав мастерской') }}</h3>
 
-                <ul class="mt-4 divide-y divide-line">
+                <ul class="mt-4 space-y-2">
                     @foreach ($memberships as $membership)
-                        <li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+                        <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                             <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="font-medium text-ink">

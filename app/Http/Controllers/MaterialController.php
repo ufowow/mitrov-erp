@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\PresentsMaterials;
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
+use App\Http\Controllers\Concerns\SearchesLists;
 use App\Models\Material;
 use App\Models\PriceChange;
 use App\Services\ImportService;
@@ -11,10 +12,12 @@ use App\Services\MaterialService;
 use App\Services\PriceChangeService;
 use App\Services\StockService;
 use App\Support\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Materials of the workspace (spec §4.2). JSON for the API; HTML shows the
@@ -22,7 +25,7 @@ use Illuminate\View\View;
  */
 class MaterialController extends Controller
 {
-    use PresentsMaterials, ResolvesWorkspace;
+    use PresentsMaterials, ResolvesWorkspace, SearchesLists;
 
     public function __construct(
         protected TenantContext $context,
@@ -40,7 +43,12 @@ class MaterialController extends Controller
     {
         $tenant = $this->requireTenant();
 
-        $materials = Material::query()->orderBy('name')->get();
+        // Поиск по вхождению (фидбек п. 9).
+        $search = $this->searchTerm($request);
+        $materials = Material::query()
+            ->when($search !== null, fn (Builder $builder) => $this->applySearch($builder, 'name', $this->likePattern($search)))
+            ->orderBy('name')
+            ->get();
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -52,6 +60,7 @@ class MaterialController extends Controller
 
         return view('stock.index', [
             'materials' => $materials,
+            'searchQuery' => $search,
             'low' => $this->stock->lowMaterials($tenant),
             'editing' => $editId > 0 ? $materials->firstWhere('id', $editId) : null,
             'canEdit' => (bool) $request->user()?->can('stock.edit'),
@@ -88,6 +97,23 @@ class MaterialController extends Controller
         }
 
         return redirect()->route('materials.index')->with('import', $result);
+    }
+
+    /**
+     * The import template (feedback item 7): XLSX with the header row, so the
+     * user fills it and uploads back. The same right as the import itself.
+     */
+    public function importTemplate(ImportService $imports): StreamedResponse
+    {
+        $this->requireTenant();
+
+        return response()->streamDownload(
+            function () use ($imports): void {
+                echo $imports->template();
+            },
+            'шаблон-импорта-материалов.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        );
     }
 
     public function update(Request $request, Material $material): JsonResponse|RedirectResponse

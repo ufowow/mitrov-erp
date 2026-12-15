@@ -28,22 +28,35 @@
             @endif
 
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
-                <div class="flex items-center justify-between gap-3">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <h3 class="font-semibold text-lg text-ink">{{ __('Клиенты мастерской') }}</h3>
 
-                    @if ($canEdit && $editing === null)
-                        <x-primary-button type="button" x-show="! creating" @click="creating = true">
-                            {{ __('Добавить') }}
-                        </x-primary-button>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2">
+                        {{-- Поиск по вхождению (фидбек п. 9); Enter отправляет GET-форму --}}
+                        <form method="GET" action="{{ route('clients.index') }}" class="flex">
+                            <x-text-input id="client-search" name="q" type="search" :value="$searchQuery"
+                                          placeholder="{{ __('Поиск') }}" class="block w-full sm:w-48" autocomplete="off" />
+                        </form>
+
+                        @if ($canEdit && $editing === null)
+                            <x-primary-button type="button" x-show="! creating" @click="creating = true">
+                                {{ __('Добавить') }}
+                            </x-primary-button>
+                        @endif
+                    </div>
                 </div>
 
                 @if ($clients->isEmpty())
                     <p class="mt-4 text-sm text-ink-secondary">{{ __('Клиентов пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-line">
+                    <ul class="mt-4 space-y-2">
                         @foreach ($clients as $client)
-                            <li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+                            {{-- Клик по строке открывает модалку просмотра; «Изменить» — внутри
+                                 модалки (?edit=ID), кнопок в строках больше нет (фидбек п. 8) --}}
+                            <li tabindex="0" role="button"
+                                @click="$dispatch('open-client-card', {{ $client->id }})"
+                                @keydown.enter.self.prevent="$dispatch('open-client-card', {{ $client->id }})"
+                                class="flex cursor-pointer flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                                 <div class="min-w-0">
                                     <span class="font-medium text-ink">{{ $client->name }}</span>
                                     <div class="mt-1 text-xs text-ink-secondary">
@@ -54,27 +67,14 @@
                                         @endif
                                     </div>
                                 </div>
-
-                                @if ($canEdit)
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <a href="{{ route('clients.index', ['edit' => $client->id]) }}"
-                                           class="inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150">
-                                            {{ __('Изменить') }}
-                                        </a>
-
-                                        <form method="POST" action="{{ route('clients.destroy', $client) }}"
-                                              onsubmit="return confirm('{{ __('Удалить клиента «:name»?', ['name' => $client->name]) }}')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <x-danger-button>{{ __('Удалить') }}</x-danger-button>
-                                        </form>
-                                    </div>
-                                @endif
                             </li>
                         @endforeach
                     </ul>
                 @endif
             </div>
+
+            {{-- Модалка просмотра клиента --}}
+            @include('clients._card')
         </div>
     </div>
 </x-app-layout>

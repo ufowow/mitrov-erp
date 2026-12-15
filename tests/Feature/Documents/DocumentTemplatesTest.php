@@ -145,6 +145,40 @@ class DocumentTemplatesTest extends TestCase
         $this->assertSame('Акт выполненных работ', $foreignTemplate->fresh()->name);
     }
 
+    public function test_the_description_is_saved_and_shown_in_the_list_instead_of_the_body(): void
+    {
+        // Фидбек п. 11: колонка «описание» — в списке описание, а не обрезок HTML.
+        [$owner, $tenant] = $this->createWorkspace();
+
+        $this->actAsMember($owner, $tenant)
+            ->postJson('/documents/templates', [
+                'type' => DocumentTemplate::TYPE_INVOICE,
+                'name' => 'Счёт с логотипом',
+                'description' => 'Счёт по форме мастерской с реквизитами',
+                'body' => '<h1>{{order.number}}</h1><p>длинное тело, которое раньше резалось в списке</p>',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.description', 'Счёт по форме мастерской с реквизитами');
+
+        // Без описания — обрезок тела как раньше (дефолтные шаблоны).
+        $this->actAsMember($owner, $tenant)
+            ->postJson('/documents/templates', [
+                'type' => DocumentTemplate::TYPE_ACT,
+                'name' => 'Акт свой',
+                'body' => '<p>тело без описания шаблона</p>',
+            ])
+            ->assertCreated();
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/documents/templates')
+            ->assertOk()
+            ->assertSee('Счёт по форме мастерской с реквизитами', false)
+            // Тело не показывается, когда есть описание.
+            ->assertDontSee('длинное тело')
+            // Без описания — обрезок тела.
+            ->assertSee('тело без описания шаблона', false);
+    }
+
     public function test_deleting_the_template_keeps_the_generated_documents(): void
     {
         Storage::fake('local');

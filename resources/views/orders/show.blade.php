@@ -95,20 +95,18 @@
                     </div>
 
                     @if ($canChangeStatus)
+                        {{-- Фидбек п. 3: выбор статуса отправляется сразу, без кнопки «Изменить» --}}
                         <form method="POST" action="{{ route('orders.status', $order['id']) }}"
-                              class="flex flex-wrap items-end gap-2 shrink-0">
+                              x-data x-on:change="$el.submit()" class="shrink-0">
                             @csrf
-                            <div>
-                                <x-input-label for="order-status" :value="__('Статус')" />
-                                <select id="order-status" name="status_id" class="mt-1 w-48 {{ $selectClass }}">
-                                    @foreach ($statuses as $status)
-                                        <option value="{{ $status->id }}" @selected($order['status'] !== null && $order['status']['id'] === $status->id)>
-                                            {{ $status->name }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <x-primary-button class="mb-0.5">{{ __('Изменить') }}</x-primary-button>
+                            <x-input-label for="order-status" :value="__('Статус')" />
+                            <select id="order-status" name="status_id" class="mt-1 w-48 {{ $selectClass }}">
+                                @foreach ($statuses as $status)
+                                    <option value="{{ $status->id }}" @selected($order['status'] !== null && $order['status']['id'] === $status->id)>
+                                        {{ $status->name }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </form>
                     @endif
                 </div>
@@ -225,7 +223,7 @@
                             <form method="POST" action="{{ route('orders.recalc_plan', $order['id']) }}" class="pt-1"
                                   onsubmit="return confirm('{{ __('Пересчитать план заказа по текущим ценам?') }}')">
                                 @csrf
-                                <x-secondary-button class="!text-xs">{{ __('Пересчитать план по текущим ценам') }}</x-secondary-button>
+                                <x-secondary-button type="submit" class="!text-xs">{{ __('Пересчитать план по текущим ценам') }}</x-secondary-button>
                             </form>
                         @endif
                     </div>
@@ -298,9 +296,9 @@
                 @if (empty($tasks))
                     <p class="mt-4 text-sm text-ink-secondary">{{ __('Заданий пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-line">
+                    <ul class="mt-4 space-y-2">
                         @foreach ($tasks as $task)
-                            <li class="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
+                            <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                                 <div class="min-w-0">
                                     <div class="font-medium text-ink">{{ $task['title'] }}</div>
                                     <div class="mt-0.5 text-xs text-ink-secondary">
@@ -318,7 +316,7 @@
                                         && ($task['assignee_id'] === null || $task['assignee_id'] === $userId || $scopeTake === 'all'))
                                         <form method="POST" action="{{ route('tasks.take', $task['id']) }}">
                                             @csrf
-                                            <x-secondary-button>{{ __('Взять') }}</x-secondary-button>
+                                            <x-secondary-button type="submit">{{ __('Взять') }}</x-secondary-button>
                                         </form>
                                     @endif
 
@@ -370,9 +368,9 @@
                         @if ($documents->isEmpty())
                             <p class="mt-4 text-sm text-ink-secondary">{{ __('Документов пока нет') }}</p>
                         @else
-                            <ul class="mt-4 divide-y divide-line">
+                            <ul class="mt-4 space-y-2">
                                 @foreach ($documents as $document)
-                                    <li class="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
+                                    <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                                         <div class="min-w-0">
                                             <div class="flex flex-wrap items-center gap-2">
                                                 <span class="font-medium text-ink">{{ $document->number }}</span>

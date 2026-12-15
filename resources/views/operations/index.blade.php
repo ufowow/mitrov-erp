@@ -11,8 +11,8 @@
         $money = fn ($kopecks) => number_format(((int) $kopecks) / 100, 2, ',', ' ') . ' ₽';
         // Цена — финансовые данные (дополнение №1 §1.7): правится только теми, кто видит себестоимость.
         $nomenclature = $canEdit && $canSeeCost;
-        // $editing — операция, открытая через ?edit=ID. После ошибки валидации панель
-        // создания снова открыта, чтобы были видны ошибки и старый ввод.
+        // После ошибки валидации панель создания снова открыта, чтобы были видны
+        // ошибки и старый ввод; правка — в модалке (?edit=ID открывает её).
         $creating = $editing === null && old('name') !== null && $errors->any();
         $linkButtonClass = 'inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150';
     @endphp
@@ -32,14 +32,22 @@
             @endif
 
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
-                <div class="flex items-center justify-between gap-3">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <h3 class="font-semibold text-lg text-ink">{{ __('Операции мастерской') }}</h3>
 
-                    @if ($nomenclature && $editing === null)
-                        <x-primary-button type="button" x-show="! creating" @click="creating = true">
-                            {{ __('Добавить операцию') }}
-                        </x-primary-button>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2">
+                        {{-- Поиск по вхождению (фидбек п. 9); Enter отправляет GET-форму --}}
+                        <form method="GET" action="{{ route('operations.index') }}" class="flex">
+                            <x-text-input id="operation-search" name="q" type="search" :value="$searchQuery"
+                                          placeholder="{{ __('Поиск') }}" class="block w-full sm:w-48" autocomplete="off" />
+                        </form>
+
+                        @if ($nomenclature)
+                            <x-primary-button type="button" x-show="! creating" @click="creating = true">
+                                {{ __('Добавить операцию') }}
+                            </x-primary-button>
+                        @endif
+                    </div>
                 </div>
 
                 @if ($canEdit && ! $canSeeCost)
@@ -48,9 +56,7 @@
                     </p>
                 @endif
 
-                @if ($editing !== null)
-                    @include('operations._operation-form', ['operation' => $editing])
-                @elseif ($nomenclature)
+                @if ($nomenclature)
                     <div x-show="creating" x-cloak class="mt-4">
                         @include('operations._operation-form', ['operation' => null])
                     </div>
@@ -59,9 +65,9 @@
                 @if ($operations->isEmpty())
                     <p class="mt-4 text-sm text-ink-secondary">{{ __('Операций пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-line">
+                    <ul class="mt-4 space-y-2">
                         @foreach ($operations as $operation)
-                            <li class="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
+                            <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover sm:flex-row sm:items-center sm:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="font-medium text-ink">{{ $operation->name }}</span>
@@ -91,10 +97,11 @@
                                     @endif
 
                                     @if ($nomenclature)
-                                        <a href="{{ $editing?->id === $operation->id ? route('operations.index') : route('operations.index', ['edit' => $operation->id]) }}"
-                                           class="{{ $linkButtonClass }}">
-                                            {{ $editing?->id === $operation->id ? __('Закрыть') : __('Изменить') }}
-                                        </a>
+                                        {{-- Фидбек п. 18: правка в модалке вместо панели ?edit=ID над списком --}}
+                                        <button type="button" @click="$dispatch('open-modal', 'operation-modal-{{ $operation->id }}')"
+                                                class="{{ $linkButtonClass }}">
+                                            {{ __('Изменить') }}
+                                        </button>
 
                                         @unless ($operation->is_system)
                                             <form method="POST" action="{{ route('operations.destroy', $operation) }}"
@@ -111,6 +118,18 @@
                     </ul>
                 @endif
             </div>
+
+            {{-- Фидбек п. 18: формы правки — в модалках; ?edit=ID (deep-link и ошибки валидации) открывает нужную --}}
+            @if ($nomenclature)
+                @foreach ($operations as $operation)
+                    <x-modal :name="'operation-modal-'.$operation->id" maxWidth="2xl" :show="$editing?->id === $operation->id">
+                        @include('operations._operation-form', [
+                            'operation' => $operation,
+                            'modalName' => 'operation-modal-'.$operation->id,
+                        ])
+                    </x-modal>
+                @endforeach
+            @endif
         </div>
     </div>
 </x-app-layout>

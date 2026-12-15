@@ -46,9 +46,9 @@
                     @endif
                 </div>
 
-                <ul class="mt-4 divide-y divide-line">
+                <ul class="mt-4 space-y-2">
                     @foreach ($roles as $role)
-                        <li class="py-4" x-data="{ copying: false }">
+                        <li class="rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover" x-data="{ copying: false }">
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <div class="flex flex-wrap items-center gap-2">

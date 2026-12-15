@@ -104,7 +104,16 @@ class ReportScreensTest extends TestCase
             ->assertSee('value="2026-12-03"', false)
             ->assertSee($order->number)
             ->assertSee('5 750,00');
-        $this->assertMatchesRegularExpression('#preset=custom"[^>]*bg-brand-orange#', $response->getContent());
+        $this->assertMatchesRegularExpression('#preset=custom[^"]*"[^>]*bg-brand-orange#', $response->getContent());
+
+        // Фидбек п. 10: чип «Свой период» раскрывает форму дат на любом пресете —
+        // поля и «Применить» в разметке страницы сразу.
+        $this->actAsMember($owner, $tenant)
+            ->get('/reports')
+            ->assertOk()
+            ->assertSee('id="period-from" name="from" type="date"', false)
+            ->assertSee('x-on:click.prevent="customOpen = ! customOpen"', false)
+            ->assertSee('x-show="customOpen"', false);
 
         // The dates are required: back with the error (the form of the screen).
         $this->actAsMember($owner, $tenant)
@@ -177,29 +186,33 @@ class ReportScreensTest extends TestCase
         }
     }
 
-    public function test_the_breakdown_of_the_expanded_order(): void
+    public function test_the_breakdown_opens_in_a_modal_and_the_data_comes_by_json(): void
     {
+        // Фидбек п. 5: клик по строке заказа открывает разбивку в модалке —
+        // страница не перезагружается, данные приходят JSON'ом (?order=ID).
         [$owner, $tenant, $order] = $this->periodFixture();
 
         $this->actAsMember($owner, $tenant)
-            ->get('/reports?order='.$order->id)
-            ->assertOk()
-            ->assertSee('Разбивка заказа')
-            ->assertSee($order->number)
-            ->assertSee('Стол')
-            ->assertSee('5 750,00') // line total and the total of the order
-            ->assertSee('4 400,00') // line cost and the cost of the order
-            ->assertSee('1 350,00') // line profit and the profit of the order
-            ->assertSee('23,5 %') // margin of the order
-            ->assertSee(route('orders.show', $order->id))
-            ->assertSee('Скрыть разбивку');
-
-        // Without ?order= the breakdown is not rendered at all.
-        $this->actAsMember($owner, $tenant)
             ->get('/reports')
             ->assertOk()
-            ->assertDontSee('Разбивка заказа')
-            ->assertDontSee('Скрыть разбивку');
+            // Строка кликабельна и тянет данные без перезагрузки.
+            ->assertSee('open('.$order->id.')', false)
+            ->assertSee('fetch(', false)
+            ->assertSee('/reports?preset=', false)
+            ->assertSee('$dispatch(\'open-modal\', \'report-order\')', false);
+
+        // Данные разбивки — JSON с того же маршрута (тот же payload, что у API).
+        $breakdown = $this->actAsMember($owner, $tenant)
+            ->get('/reports?order='.$order->id, ['Accept' => 'application/json'])
+            ->assertOk()
+            ->json('breakdown');
+
+        $this->assertSame($order->number, $breakdown['number']);
+        $this->assertSame('Стол', $breakdown['items'][0]['product_name']);
+        $this->assertSame(575000, $breakdown['total']); // line total and the total of the order
+        $this->assertSame(440000, $breakdown['items'][0]['line_cost']); // line cost of the order
+        $this->assertSame(135000, $breakdown['items'][0]['line_profit']); // line profit of the order
+        $this->assertSame(0.235, round($breakdown['margin'], 3)); // margin of the order
     }
 
     public function test_the_reports_navigation_is_active(): void

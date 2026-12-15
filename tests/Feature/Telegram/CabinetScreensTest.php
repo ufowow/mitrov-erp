@@ -225,11 +225,11 @@ class CabinetScreensTest extends TestCase
 
         $response = $this->actAsMember($owner, $tenant)->get('/tasks')->assertOk();
 
-        // Three links to the cabinet (the mobile dropdown, the desktop topbar
-        // dropdown and the block near «Профиль»), no more — the item does not
-        // get into the tenant sections of the sidebar.
+        // Two links to the cabinet (the mobile dropdown and the desktop topbar
+        // dropdown) — the sidebar copy was removed with the profile block
+        // (feedback item 14); the item does not get into the tenant sections.
         $this->assertSame(
-            3,
+            2,
             substr_count((string) $response->getContent(), 'href="'.route('notification-prefs.index')),
         );
     }

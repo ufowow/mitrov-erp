@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
+use App\Http\Controllers\Concerns\SearchesLists;
 use App\Models\CustomFieldDef;
 use App\Models\Material;
 use App\Models\Operation;
@@ -14,6 +15,7 @@ use App\Support\CustomFields;
 use App\Support\TenantContext;
 use App\Support\TenantSettings;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,7 +32,7 @@ use Illuminate\View\View;
  */
 class ProductController extends Controller
 {
-    use ResolvesWorkspace;
+    use ResolvesWorkspace, SearchesLists;
 
     public function __construct(
         protected TenantContext $context,
@@ -42,7 +44,13 @@ class ProductController extends Controller
     {
         $this->requireTenant();
 
-        $products = Product::query()->with(['lines.material', 'lines.operation'])->orderBy('name')->get();
+        // Поиск по вхождению (фидбек п. 9).
+        $search = $this->searchTerm($request);
+        $products = Product::query()
+            ->with(['lines.material', 'lines.operation'])
+            ->when($search !== null, fn (Builder $builder) => $this->applySearch($builder, 'name', $this->likePattern($search)))
+            ->orderBy('name')
+            ->get();
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -54,6 +62,7 @@ class ProductController extends Controller
 
         return view('products.index', [
             'items' => $products->map(fn (Product $product) => $this->present($product, $user))->all(),
+            'searchQuery' => $search,
             // The editor data (the reference books, the custom fields, the rights).
             ...$this->editorData($this->requireTenant(), $user),
             'canEdit' => (bool) $user?->can('products.edit'),

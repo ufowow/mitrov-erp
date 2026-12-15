@@ -265,8 +265,8 @@ class OrderScreensTest extends TestCase
     {
         [$owner, $tenant] = $this->createWorkspace();
         [$product, $material] = $this->createPricedProduct($tenant, stockQty: 0.5);
-        // 1.5 units × 2 m of the material = 3 m required, 2.5 m short of the 0.5 m stock.
-        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1.5]]);
+        // 2 units × 2 m of the material = 4 m required, 3.5 m short of the 0.5 m stock.
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 2]]);
         $inProgress = $tenant->orderStatuses()->where('key', 'in_progress')->firstOrFail();
 
         $this->actAsMember($owner, $tenant)
@@ -277,7 +277,7 @@ class OrderScreensTest extends TestCase
             ->get("/orders/{$order->id}")
             ->assertOk()
             ->assertSee('Не хватило материалов')
-            ->assertSee('не хватило 2.5 м');
+            ->assertSee('не хватило 3.5 м');
     }
 
     public function test_executor_sees_their_card_without_money_and_buttons(): void

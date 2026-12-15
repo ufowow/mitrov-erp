@@ -49,6 +49,19 @@ class SearchTest extends TestCase
             ->assertSee('Труба 40×40');
     }
 
+    public function test_search_matches_partially_and_case_insensitively(): void
+    {
+        // Этап 13: верхний поиск — вхождения без учёта регистра («смир»
+        // находит «Смирнова»), тот же движок, что у списков.
+        [$owner, $tenant] = $this->createWorkspace();
+        Client::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Анна Смирнова']);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/search?q='.urlencode('смир'))
+            ->assertOk()
+            ->assertSee('Анна Смирнова');
+    }
+
     public function test_search_finds_by_order_number_and_by_phone(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

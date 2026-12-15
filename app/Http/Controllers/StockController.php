@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\PresentsMaterials;
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
+use App\Http\Controllers\Concerns\SearchesLists;
 use App\Models\Material;
 use App\Services\StockService;
 use App\Support\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,7 @@ use Illuminate\View\View;
  */
 class StockController extends Controller
 {
-    use PresentsMaterials, ResolvesWorkspace;
+    use PresentsMaterials, ResolvesWorkspace, SearchesLists;
 
     public function __construct(
         protected TenantContext $context,
@@ -34,7 +36,12 @@ class StockController extends Controller
     {
         $tenant = $this->requireTenant();
 
-        $materials = Material::query()->orderBy('name')->get();
+        // Поиск по вхождению (фидбек п. 9).
+        $search = $this->searchTerm($request);
+        $materials = Material::query()
+            ->when($search !== null, fn (Builder $builder) => $this->applySearch($builder, 'name', $this->likePattern($search)))
+            ->orderBy('name')
+            ->get();
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -49,6 +56,7 @@ class StockController extends Controller
 
         return view('stock.index', [
             'materials' => $materials,
+            'searchQuery' => $search,
             'low' => $this->stock->lowMaterials($tenant),
             'editing' => $editId > 0 ? $materials->firstWhere('id', $editId) : null,
             'canEdit' => (bool) $request->user()?->can('stock.edit'),

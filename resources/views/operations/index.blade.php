@@ -32,14 +32,22 @@
             @endif
 
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
-                <div class="flex items-center justify-between gap-3">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <h3 class="font-semibold text-lg text-ink">{{ __('Операции мастерской') }}</h3>
 
-                    @if ($nomenclature)
-                        <x-primary-button type="button" x-show="! creating" @click="creating = true">
-                            {{ __('Добавить операцию') }}
-                        </x-primary-button>
-                    @endif
+                    <div class="flex flex-wrap items-center gap-2">
+                        {{-- Поиск по вхождению (фидбек п. 9); Enter отправляет GET-форму --}}
+                        <form method="GET" action="{{ route('operations.index') }}" class="flex">
+                            <x-text-input id="operation-search" name="q" type="search" :value="$searchQuery"
+                                          placeholder="{{ __('Поиск') }}" class="block w-full sm:w-48" autocomplete="off" />
+                        </form>
+
+                        @if ($nomenclature)
+                            <x-primary-button type="button" x-show="! creating" @click="creating = true">
+                                {{ __('Добавить операцию') }}
+                            </x-primary-button>
+                        @endif
+                    </div>
                 </div>
 
                 @if ($canEdit && ! $canSeeCost)

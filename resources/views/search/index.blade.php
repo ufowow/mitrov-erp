@@ -8,7 +8,7 @@
             {{-- Строка поиска на странице результата: уточнить запрос --}}
             <x-global-search class="w-full" />
 
-            @if ($q === '')
+            @if ($q === null)
                 <p class="p-6 bg-surface-card border border-line rounded-xl text-sm text-ink-secondary">
                     {{ __('Введите запрос: номер заказа, имя клиента, изделие или материал.') }}
                 </p>

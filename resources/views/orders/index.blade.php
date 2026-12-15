@@ -101,6 +101,14 @@
                             </select>
                         </div>
 
+                        {{-- Поиск по вхождению: номер заказа или имя клиента (фидбек п. 9); Enter отправляет форму --}}
+                        <div>
+                            <x-input-label for="order-search" :value="__('Поиск')" />
+                            <x-text-input id="order-search" name="q" type="search" :value="$searchQuery"
+                                          placeholder="{{ __('Номер или клиент') }}" class="block w-full sm:w-56"
+                                          autocomplete="off" />
+                        </div>
+
                         <label class="flex items-center gap-2 pb-2.5 text-sm text-ink-secondary">
                             <input type="checkbox" name="due" value="overdue" onchange="this.form.submit()"
                                    @checked($dueFilter === 'overdue')
@@ -108,7 +116,7 @@
                             {{ __('Просроченные') }}
                         </label>
 
-                        @if ($statusFilter !== '' || $dueFilter !== '')
+                        @if ($statusFilter !== '' || $dueFilter !== '' || $searchQuery !== null)
                             <a href="{{ route('orders.index') }}" class="pb-2.5 text-sm text-ink-secondary underline hover:text-ink">
                                 {{ __('Сбросить') }}
                             </a>

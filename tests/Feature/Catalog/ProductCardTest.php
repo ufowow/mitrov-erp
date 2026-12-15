@@ -107,6 +107,35 @@ class ProductCardTest extends TestCase
         $this->actAsMember($executor, $tenant)->get("/products/{$product->id}/edit")->assertForbidden();
     }
 
+    public function test_product_updates_and_deletes_via_json(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $product = Product::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Кресло']);
+
+        // Успешное сохранение — карточка ждёт представленное изделие.
+        $data = $this->actAsMember($owner, $tenant)
+            ->patchJson("/products/{$product->id}", ['name' => 'Кресло «Классика»', 'price_mode' => 'fixed', 'fixed_price' => 1250000])
+            ->assertOk()
+            ->json('data');
+
+        $this->assertSame('Кресло «Классика»', $data['name']);
+        $this->assertSame(1250000, $data['price']);
+
+        // Ошибка валидации — карточка вставляет сообщения под поля.
+        $this->actAsMember($owner, $tenant)
+            ->patchJson("/products/{$product->id}", ['name' => ''])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['name']);
+
+        // Удаление — строка списка исчезает по событию карточки.
+        $this->actAsMember($owner, $tenant)
+            ->deleteJson("/products/{$product->id}")
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+        // Product на SoftDeletes — delete помечает deleted_at, а не убирает строку.
+        $this->assertSoftDeleted($product);
+    }
+
     public function test_worker_and_storekeeper_get_forbidden(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

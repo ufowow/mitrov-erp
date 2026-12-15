@@ -51,10 +51,11 @@
 
                 <div class="mt-4 flex flex-wrap items-center gap-2">
                     @foreach ($presets as $key => $label)
+                        {{-- Фильтр изделия (этап 14) сохраняется при смене периода --}}
                         @if ($key === 'custom')
                             {{-- Чип «Свой период» — ссылка с датами (глубокая ссылка работает),
                                  клик не уводит со страницы, а раскрывает форму --}}
-                            <a href="{{ route('reports.index', ['preset' => 'custom', 'from' => $period['from'], 'to' => $period['to']]) }}"
+                            <a href="{{ route('reports.index', ['preset' => 'custom', 'from' => $period['from'], 'to' => $period['to'], 'product' => $product?->id]) }}"
                                x-on:click.prevent="customOpen = ! customOpen"
                                class="inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium transition ease-in-out duration-150
                                       {{ $preset === 'custom'
@@ -63,7 +64,7 @@
                                 {{ $label }}
                             </a>
                         @else
-                            <a href="{{ route('reports.index', ['preset' => $key]) }}"
+                            <a href="{{ route('reports.index', ['preset' => $key, 'product' => $product?->id]) }}"
                                class="inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium transition ease-in-out duration-150
                                       {{ $preset === $key
                                           ? 'bg-brand-orange text-[#171717]'
@@ -79,6 +80,9 @@
                       x-show="customOpen" x-cloak
                       class="mt-4 flex flex-wrap items-end gap-3">
                     <input type="hidden" name="preset" value="custom">
+                    @if ($product !== null)
+                        <input type="hidden" name="product" value="{{ $product->id }}">
+                    @endif
 
                     <div>
                         <x-input-label for="period-from" :value="__('С')" />
@@ -130,9 +134,107 @@
                 @endif
             </div>
 
+            {{-- Топ изделий за период (этап 14, фидбек п. 20): агрегат позиций заказов.
+                 Суммы по изделиям складываются в выручку сводки (тот же период и цены позиций).
+                 Фидбек: секция под спойлером — свёрнута, пока не выбрано изделие; «Показать все
+                 изделия» снимает фильтр без перезагрузки (fetch той же страницы, подменяются
+                 только внутренности спойлера и карточки заказов — открытость сохраняется). --}}
+            <details id="top-products"
+                     class="group p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg"
+                     @if ($product !== null) open @endif
+                     x-data="{
+                        busy: false,
+                        async showAll($event) {
+                            $event.preventDefault();
+                            if (this.busy) return;
+                            this.busy = true;
+                            try {
+                                const url = new URL(window.location.href);
+                                url.searchParams.delete('product');
+                                window.history.replaceState(null, '', url);
+
+                                const res = await fetch(url.href, { headers: { 'Accept': 'text/html' } });
+                                if (! res.ok) throw new Error('HTTP ' + res.status);
+                                const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+                                const top = doc.getElementById('top-products');
+                                const orders = doc.getElementById('report-orders');
+                                if (! top || ! orders) throw new Error('нет блоков отчёта');
+
+                                // Меняем только содержимое: свой <details> с открытым
+                                // состоянием и id остаются на месте.
+                                document.getElementById('top-products').innerHTML = top.innerHTML;
+                                document.getElementById('report-orders').innerHTML = orders.innerHTML;
+                            } catch (e) {
+                                console.error('Не удалось снять фильтр изделия:', e);
+                                window.location.reload(); // запасной путь — полная перезагрузка
+                            } finally {
+                                this.busy = false;
+                            }
+                        },
+                     }">
+                <summary class="flex flex-wrap items-center justify-between gap-3 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm text-ink-secondary transition-transform group-open:rotate-90" aria-hidden="true">▸</span>
+
+                        <h3 class="font-semibold text-lg text-ink">
+                            @if ($product !== null)
+                                {{ __('Продажи: :name', ['name' => $product->name]) }}
+                            @else
+                                {{ __('Топ изделий') }}
+                            @endif
+                        </h3>
+                    </div>
+
+                    @if ($product !== null)
+                        {{-- Сброс фильтра изделия без перезагрузки (x-data выше); href — запасной путь --}}
+                        <a href="{{ route('reports.index', ['preset' => $preset, 'from' => $period['from'], 'to' => $period['to']]) }}"
+                           x-on:click.prevent="showAll($event)"
+                           class="text-sm text-ink-secondary hover:text-ink underline">
+                            {{ __('Показать все изделия') }}
+                        </a>
+                    @endif
+                </summary>
+
+                @if (empty($productStats))
+                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Продаж изделий в периоде нет') }}</p>
+                @else
+                    <div class="mt-4 overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead>
+                                <tr class="text-left text-xs text-ink-secondary">
+                                    <th class="py-2 pl-0 pr-4 font-medium">{{ term('product', 'Изделие') }}</th>
+                                    <th class="py-2 px-4 font-medium">{{ __('Продано, шт') }}</th>
+                                    <th class="py-2 pr-0 pl-4 font-medium text-right">{{ __('Сумма') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-line">
+                                @foreach ($productStats as $row)
+                                    <tr class="align-top">
+                                        <td class="py-3 pl-0 pr-4 font-medium text-ink">
+                                            @if ($product === null)
+                                                {{-- Клик — продажи одного изделия, период сохраняется (этап 14);
+                                                     список заказов ниже фильтруется по этому изделию --}}
+                                                <a href="{{ route('reports.index', ['preset' => $preset, 'from' => $period['from'], 'to' => $period['to'], 'product' => $row['product_id']]) }}"
+                                                   class="hover:text-brand-orange hover:underline">
+                                                    {{ $row['name'] }}
+                                                </a>
+                                            @else
+                                                {{ $row['name'] }}
+                                            @endif
+                                        </td>
+                                        <td class="py-3 px-4 text-ink">{{ $qty($row['qty']) }}</td>
+                                        <td class="py-3 pr-0 pl-4 whitespace-nowrap text-right text-ink">{{ $money($row['amount']) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </details>
+
             {{-- Заказы периода с маржой (спека §8.5). Клик по строке — разбивка в модалке --}}
             {{-- (фидбек п. 5), данные приходят JSON'ом без перезагрузки страницы. --}}
-            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg"
+            <div id="report-orders" class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg"
                  x-data="{
                     // x-modal не наследует состояние страницы (Breeze-компонент со своим
                     // x-data) — все данные разбивки живут в модалке ниже; страница только

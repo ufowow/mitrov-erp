@@ -115,13 +115,20 @@
                         </div>
                     </template>
 
-                    {{-- Действия — только с правом products.edit (пришло в can_edit) --}}
-                    <div class="mt-6 flex flex-wrap items-center gap-3" x-show="product.can_edit">
-                        <button type="button" x-on:click="openEditor()" :disabled="busy"
+                    {{-- Действия: продажи (этап 14, право finance.reports пришло в can_see_sales),
+                         редактирование — только с правом products.edit (пришло в can_edit) --}}
+                    <div class="mt-6 flex flex-wrap items-center gap-3">
+                        {{-- Адрес отчёта «Прибыль» с фильтром этого изделия; период — дефолтный экрана --}}
+                        <a x-show="product.can_see_sales" :href="product.can_see_sales ? '{{ route('reports.index', ['product' => ':id']) }}'.replace(':id', product.id) : '#'"
+                           class="inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150">
+                            {{ __('Продажи') }}
+                        </a>
+
+                        <button type="button" x-on:click="openEditor()" x-show="product.can_edit" :disabled="busy"
                                 class="inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150">
                             {{ __('Изменить') }}
                         </button>
-                        <button type="button" x-on:click="destroy()" :disabled="busy"
+                        <button type="button" x-on:click="destroy()" x-show="product.can_edit" :disabled="busy"
                                 class="inline-flex items-center px-4 py-2 bg-transparent border border-status-danger/40 rounded-lg font-semibold text-sm text-status-danger hover:bg-status-danger/10 focus:outline-none focus:ring-2 focus:ring-status-danger/40 transition ease-in-out duration-150">
                             {{ __('Удалить') }}
                         </button>

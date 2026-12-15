@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
+use App\Http\Controllers\Concerns\SearchesLists;
 use App\Models\Operation;
 use App\Models\PriceChange;
 use App\Services\PriceChangeService;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +26,7 @@ use Illuminate\View\View;
  */
 class OperationController extends Controller
 {
-    use ResolvesWorkspace;
+    use ResolvesWorkspace, SearchesLists;
 
     public function __construct(
         protected TenantContext $context,
@@ -35,7 +37,12 @@ class OperationController extends Controller
     {
         $this->requireTenant();
 
-        $operations = Operation::query()->orderBy('name')->get();
+        // Поиск по вхождению (фидбек п. 9).
+        $search = $this->searchTerm($request);
+        $operations = Operation::query()
+            ->when($search !== null, fn (Builder $builder) => $this->applySearch($builder, 'name', $this->likePattern($search)))
+            ->orderBy('name')
+            ->get();
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -47,6 +54,7 @@ class OperationController extends Controller
 
         return view('operations.index', [
             'operations' => $operations,
+            'searchQuery' => $search,
             // $editing — операция, открытая через ?edit=ID. После ошибки валидации
             // панель создания снова открыта, чтобы были видны ошибки и старый ввод.
             'editing' => $editId > 0 ? $operations->firstWhere('id', $editId) : null,

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
+use App\Http\Controllers\Concerns\SearchesLists;
 use App\Models\Client;
 use App\Models\CustomFieldDef;
 use App\Models\Tenant;
 use App\Support\CustomFields;
 use App\Support\TenantContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +21,7 @@ use Illuminate\View\View;
  */
 class ClientController extends Controller
 {
-    use ResolvesWorkspace;
+    use ResolvesWorkspace, SearchesLists;
 
     public function __construct(protected TenantContext $context) {}
 
@@ -27,7 +29,12 @@ class ClientController extends Controller
     {
         $this->requireTenant();
 
-        $clients = Client::query()->orderBy('name')->get();
+        // Поиск по вхождению (фидбек п. 9).
+        $search = $this->searchTerm($request);
+        $clients = Client::query()
+            ->when($search !== null, fn (Builder $builder) => $this->applySearch($builder, 'name', $this->likePattern($search)))
+            ->orderBy('name')
+            ->get();
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -39,6 +46,7 @@ class ClientController extends Controller
 
         return view('clients.index', [
             'clients' => $clients,
+            'searchQuery' => $search,
             'editing' => $editId > 0 ? $clients->firstWhere('id', $editId) : null,
             // The custom fields of the client (spec §4.4).
             'fieldDefs' => CustomFields::defs($this->requireTenant(), CustomFieldDef::ENTITY_CLIENT),

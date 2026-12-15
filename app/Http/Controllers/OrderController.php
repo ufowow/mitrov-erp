@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\PresentsOrders;
 use App\Http\Controllers\Concerns\PresentsTasks;
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
+use App\Http\Controllers\Concerns\SearchesLists;
 use App\Models\Client;
 use App\Models\CustomFieldDef;
 use App\Models\DocumentTemplate;
@@ -36,7 +37,7 @@ use Illuminate\View\View;
  */
 class OrderController extends Controller
 {
-    use PresentsOrders, PresentsTasks, ResolvesWorkspace;
+    use PresentsOrders, PresentsTasks, ResolvesWorkspace, SearchesLists;
 
     public function __construct(
         protected TenantContext $context,
@@ -44,7 +45,8 @@ class OrderController extends Controller
     ) {}
 
     /**
-     * Orders with the status and due date filters. The route is not gated by
+     * Orders with the status, due date and partial search filters (feedback
+     * item 9: the number or the client name). The route is not gated by
      * `can:` — the 'own' scope filters the list here, users without
      * orders.view are rejected.
      */
@@ -57,11 +59,21 @@ class OrderController extends Controller
 
         abort_if($scope === null, 403);
 
+        $search = $this->searchTerm($request);
+
         $query = Order::query()
             ->with(['status', 'client', 'items.product'])
             ->when($scope === Permission::SCOPE_OWN, fn (Builder $builder) => $builder->where('assignee_id', $user->id))
             ->when($request->filled('status'), fn (Builder $builder) => $builder
                 ->whereHas('status', fn (Builder $builder) => $builder->where('key', $request->string('status'))))
+            // Поиск по вхождению: номер заказа или имя клиента (группа OR).
+            ->when($search !== null, function (Builder $builder) use ($search): void {
+                $pattern = $this->likePattern($search);
+                $builder->where(function (Builder $builder) use ($pattern): void {
+                    $this->applySearch($builder, 'number', $pattern);
+                    $builder->orWhereHas('client', fn (Builder $builder) => $this->applySearch($builder, 'name', $pattern));
+                });
+            })
             ->orderBy('number');
 
         if ($request->filled('due')) {
@@ -71,7 +83,7 @@ class OrderController extends Controller
         $orders = $query->get();
 
         if (! $request->wantsJson()) {
-            return view('orders.index', $this->listView($request, $user, $orders));
+            return view('orders.index', $this->listView($request, $user, $orders) + ['searchQuery' => $search]);
         }
 
         return response()->json([

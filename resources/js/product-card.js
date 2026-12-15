@@ -80,7 +80,7 @@ export default function productCard(config) {
         priceModeLabel() {
             if (this.product == null) return '';
             return this.product.price_mode === 'fixed'
-                ? 'Фиксированная цена'
+                ? 'Цена задана вручную'
                 : 'Наценка ' + (this.product.markup_percent ?? 0) + ' %';
         },
 

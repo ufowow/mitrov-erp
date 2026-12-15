@@ -44,9 +44,8 @@
                 @if (empty($items))
                     <p class="mt-4 text-sm text-ink-secondary">{{ __('Изделий пока нет') }}</p>
                 @else
-                    <ul class="mt-4 divide-y divide-line"
+                    <ul class="mt-4 space-y-2"
                         x-data="{
-                            deleting: false,
                             money(kopecks) {
                                 return (kopecks / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₽';
                             },
@@ -68,7 +67,7 @@
                                 tabindex="0" role="button"
                                 @keydown.enter.self.prevent="$dispatch('open-product-card', { id: {{ $item['id'] }} })"
                                 @click="$dispatch('open-product-card', { id: {{ $item['id'] }} })"
-                                class="flex cursor-pointer flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between hover:bg-surface-hover/50 transition ease-in-out duration-150">
+                                class="flex cursor-pointer flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                                 <div class="flex min-w-0 items-center gap-3">
                                     @if ($item['photo_url'])
                                         <img src="{{ $item['photo_url'] }}" alt="{{ $item['name'] }}"
@@ -86,17 +85,6 @@
                                         </div>
                                     </div>
                                 </div>
-
-                                @if ($canEdit)
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <button type="button"
-                                                :disabled="deleting"
-                                                @click="deleting = true; $dispatch('destroy-product', { id: {{ $item['id'] }} }); $nextTick(() => deleting = false); $event.stopPropagation()"
-                                                class="{{ $linkButtonClass }}">
-                                            {{ __('Удалить') }}
-                                        </button>
-                                    </div>
-                                @endif
                             </li>
                         @endforeach
                     </ul>

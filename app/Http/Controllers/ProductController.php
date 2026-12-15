@@ -97,6 +97,8 @@ class ProductController extends Controller
         return view('products._editor', [
             'product' => $this->present($product, $user),
             ...$this->editorData($tenant, $user),
+            // Фрагмент живёт внутри карточки — без своей шапки (embedded).
+            'embedded' => true,
             'money' => fn ($kopecks) => number_format(((int) $kopecks) / 100, 2, ',', ' ').' ₽',
         ]);
     }
@@ -203,6 +205,8 @@ class ProductController extends Controller
             'operations' => ['nullable', 'array'],
             'operations.*.operation_id' => ['required', 'integer', 'min:1'],
             'operations.*.qty' => ['required', 'numeric', 'gt:0'],
+            'price_mode' => ['nullable', Rule::in([Product::PRICE_MODE_AUTO, Product::PRICE_MODE_FIXED])],
+            'fixed_price' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $product = $this->productForCalculation($data);
@@ -223,6 +227,15 @@ class ProductController extends Controller
         $product = isset($data['product_id'])
             ? Product::query()->with(['lines.material', 'lines.operation'])->findOrFail((int) $data['product_id'])
             : new Product(['name' => '', 'markup_percent' => null, 'price_mode' => Product::PRICE_MODE_AUTO, 'fixed_price' => null]);
+
+        // Черновик редактора: режим цены и ручная цена берутся из формы, а не из сохранённого изделия,
+        // иначе прибыль и маржа при ручной цене считаются от старого расчёта.
+        if (isset($data['price_mode'])) {
+            $product->price_mode = $data['price_mode'];
+        }
+        if (array_key_exists('fixed_price', $data)) {
+            $product->fixed_price = $data['fixed_price'];
+        }
 
         $materials = $this->lineRows($data['materials'] ?? null, 'materials', 'material_id', 'Материал из состава не найден.');
         $operations = $this->lineRows($data['operations'] ?? null, 'operations', 'operation_id', 'Операция из состава не найдена.');

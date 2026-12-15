@@ -44,6 +44,8 @@
                 'qty' => $row['qty'],
             ], $product['operations'], array_keys($product['operations']))));
 
+    // Новое изделие по умолчанию считается по наценке; поле цены показывает расчёт,
+    // ручной ввод числа переключает режим.
     $priceModeInit = old('price_mode', $product['price_mode'] ?? 'auto');
     // Фиксированная цена вводится в рублях и уходит в форму копейками (спека §4).
     $fixedPriceRub = old('fixed_price') !== null ? ((int) old('fixed_price')) / 100 : (($product['fixed_price'] ?? 0) / 100);
@@ -63,6 +65,31 @@
         photoPreview: null,
         calc: null,
         busy: false,
+        // Поле цены видно и редактируется всегда: в режиме наценки показывает расчёт,
+        // ввод числа переключает в ручной режим. priceTouched — цену уже правили руками,
+        // автоподстановку расчётной цены больше не делаем.
+        priceTouched: false,
+        get priceRub() {
+            return this.priceMode === 'auto' && this.calc && this.calc.price != null
+                ? this.calc.price / 100
+                : this.fixedRub;
+        },
+        set priceRub(value) {
+            this.fixedRub = value;
+        },
+        // Ввод в поле цены = ручная цена: автоматом уводим с режима наценки.
+        onPriceInput() {
+            if (this.priceMode !== 'fixed') this.priceMode = 'fixed';
+            this.priceTouched = true;
+        },
+        // Радио «задать вручную»: если цену не трогали, стартуем с расчётной —
+        // дальше правят числом, не двигая наценку.
+        onPriceModeChange() {
+            if (this.priceMode === 'fixed' && ! this.priceTouched && this.calc && this.calc.price != null) {
+                this.fixedRub = this.calc.price / 100;
+            }
+            this.recalc();
+        },
         money(kopecks) {
             return kopecks == null
                 ? '—'
@@ -81,6 +108,10 @@
                 },
                 body: JSON.stringify({
                     markup: Number(this.markup) || 0,
+                    // Режим цены и ручная цена: расчёт прибыли и маржи считается от актуальной цены,
+                    // а не от сохранённой (CostCalculator умеет оба режима).
+                    price_mode: this.priceMode,
+                    fixed_price: Math.round((Number(this.fixedRub) || 0) * 100),
                     materials: this.rows
                         .filter((row) => row.material_id !== '' && Number(row.qty) > 0)
                         .map((row) => ({ material_id: row.material_id, qty: Number(row.qty) })),
@@ -90,7 +121,14 @@
                 }),
             })
                 .then((response) => response.json())
-                .then((data) => { this.calc = data.data; })
+                .then((data) => {
+                    this.calc = data.data;
+                    // Стартовая цена нового изделия — расчётная (с наценкой),
+                    // пока поле не тронули руками.
+                    if (this.priceMode === 'fixed' && ! this.priceTouched && ! this.fixedRub && this.calc.price != null) {
+                        this.fixedRub = this.calc.price / 100;
+                    }
+                })
                 .catch(() => {})
                 .finally(() => { this.busy = false; });
         },
@@ -107,21 +145,27 @@
                 && this.calc.margin * 100 < @js($lowMarginThreshold);
         },
      }"
-     x-init="recalc()">
-    <div class="flex items-start justify-between gap-3">
-        <h3 class="font-semibold text-lg text-ink">
-            {{ $isCreate ? __('Новое').' '.mb_lcfirst($productTerm) : $product['name'] }}
-        </h3>
+     {{-- recalc откладывается: синхронный вызов внутри x-html-эффекта карточки
+          сделал бы priceMode/fixedRub зависимостями x-html — клик по радио
+          пересоздавал бы дерево редактора и откатывал переключение. --}}
+     x-init="$nextTick(() => recalc())">
+    {{-- Свою шапку рисуем только на странице создания: во встроенном режиме
+         (карточка) заголовок и крестик уже есть у самой карточки. --}}
+    @if ($isCreate || ! ($embedded ?? false))
+        <div class="flex items-start justify-between gap-3">
+            <h3 class="font-semibold text-lg text-ink">
+                {{ $isCreate ? __('Новое').' '.mb_lcfirst($productTerm) : $product['name'] }}
+            </h3>
 
-        {{-- Редактор встречается вне экрана изделий только внутри карточки:
-             «Закрыть» сворачивает форму обратно в просмотр, не уводя со страницы. --}}
-        @if (! $isCreate)
-            <button type="button" @click="$dispatch('close-product-editor')"
-                    class="text-sm text-ink-secondary hover:text-ink underline">
-                {{ __('Закрыть') }}
-            </button>
-        @endif
-    </div>
+            {{-- «Закрыть» сворачивает форму обратно в просмотр карточки, не уводя со страницы. --}}
+            @if (! $isCreate)
+                <button type="button" @click="$dispatch('close-product-editor')"
+                        class="text-sm text-ink-secondary hover:text-ink underline">
+                    {{ __('Закрыть') }}
+                </button>
+            @endif
+        </div>
+    @endif
 
     <form method="POST" action="{{ $isCreate ? route('products.store') : route('products.update', $product['id']) }}"
           enctype="multipart/form-data" class="mt-4">
@@ -270,16 +314,34 @@
                         <span class="text-sm font-medium text-ink-secondary">{{ __('Цена') }}</span>
 
                         <label class="flex items-center gap-1.5 text-sm text-ink-secondary">
-                            <input type="radio" name="price_mode" value="auto" x-model="priceMode" @change="recalc()"
-                                   class="text-brand-orange focus:ring-brand bg-surface-card" />
-                            {{ __('по наценке') }}
+                            <input type="radio" name="price_mode" value="fixed" x-model="priceMode" @change="onPriceModeChange()"
+                                   class="text-brand-orange focus:ring-brand" />
+                            {{ __('задать вручную') }}
                         </label>
 
                         <label class="flex items-center gap-1.5 text-sm text-ink-secondary">
-                            <input type="radio" name="price_mode" value="fixed" x-model="priceMode" @change="recalc()"
-                                   class="text-brand-orange focus:ring-brand bg-surface-card" />
-                            {{ __('фиксированная') }}
+                            <input type="radio" name="price_mode" value="auto" x-model="priceMode" @change="onPriceModeChange()"
+                                   class="text-brand-orange focus:ring-brand" />
+                            {{ __('по наценке') }}
                         </label>
+                    </div>
+
+                    {{-- Цена видна и вводится в обоих режимах: в ручном — свободно,
+                         в режиме наценки показан расчёт (ввод числа уводит в ручной режим). --}}
+                    <div class="mt-3">
+                        <x-input-label for="product-fixed-price" :value="__('Цена, ₽')" />
+                        <x-text-input id="product-fixed-price" type="number" min="0" step="0.5"
+                                      x-model.number="priceRub"
+                                      @input="onPriceInput()" @input.debounce.300ms="recalc()" title="Цена"
+                                      class="block mt-1 w-40" />
+                        {{-- в БД цена хранится копейками --}}
+                        <input type="hidden" name="fixed_price" :value="Math.round((Number(fixedRub) || 0) * 100)">
+                        <p class="mt-1 text-xs text-ink-secondary" x-show="priceMode === 'auto'" x-cloak>
+                            {{ __('считается по составу и наценке') }}
+                        </p>
+                        <div data-error-for="fixed_price" class="mt-2">
+                            <x-input-error :messages="$errors->get('fixed_price')" />
+                        </div>
                     </div>
 
                     <div x-show="priceMode === 'auto'" x-cloak class="mt-3">
@@ -296,17 +358,6 @@
                         </div>
                     </div>
 
-                    <div x-show="priceMode === 'fixed'" x-cloak class="mt-3">
-                        <x-input-label for="product-fixed-price" :value="__('Фиксированная цена, ₽')" />
-                        <x-text-input id="product-fixed-price" type="number" min="0" step="0.01"
-                                      x-model.number="fixedRub" class="block mt-1 w-40" />
-                        {{-- в БД цена хранится копейками --}}
-                        <input type="hidden" name="fixed_price" :value="Math.round((Number(fixedRub) || 0) * 100)">
-                        <div data-error-for="fixed_price" class="mt-2">
-                            <x-input-error :messages="$errors->get('fixed_price')" />
-                        </div>
-                    </div>
-
                     <dl class="mt-4 space-y-2 text-sm">
                         @if ($canSeeCost)
                             <div class="flex items-center justify-between" x-show="calc && 'cost' in calc" x-cloak>
@@ -314,13 +365,6 @@
                                 <dd class="text-ink" x-text="money(calc && 'cost' in calc ? calc.cost : null)">—</dd>
                             </div>
                         @endif
-
-                        <div class="flex items-center justify-between" x-show="priceMode === 'auto'">
-                            <dt class="text-ink-secondary">{{ __('Рекомендуемая') }}</dt>
-                            <dd class="text-lg font-semibold"
-                                :class="lowMargin ? 'text-status-warning' : 'text-ink'"
-                                x-text="money(calc ? calc.price : null)">{{ isset($product['price']) ? $money($product['price']) : '—' }}</dd>
-                        </div>
 
                         @if ($canSeeProfit)
                             <div class="flex items-center justify-between" x-show="calc && 'profit' in calc" x-cloak>
@@ -347,8 +391,8 @@
             </div>
         </div>
 
-        <div class="mt-6 flex flex-wrap items-center gap-3">
-            <x-primary-button>{{ $isCreate ? __('Создать').' '.mb_lcfirst($productTerm) : __('Сохранить') }}</x-primary-button>
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <x-primary-button class="px-10">{{ $isCreate ? __('Создать').' '.mb_lcfirst($productTerm) : __('Сохранить') }}</x-primary-button>
             @if ($isCreate)
                 <a href="{{ route('products.index') }}"
                    class="inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover transition ease-in-out duration-150">

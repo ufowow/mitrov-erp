@@ -329,6 +329,29 @@ class CatalogCrudTest extends TestCase
         $this->assertSame(0, Product::query()->count());
     }
 
+    public function test_manual_price_is_used_for_profit_and_margin_of_a_draft(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $material = Material::factory()->create(['tenant_id' => $tenant->id, 'price' => 100000]);
+        $work = $this->workOperation($tenant);
+
+        // Себестоимость черновика 275000 коп. (как в расчёте выше);
+        // ручная цена 400000 коп. → прибыль 125000 коп., маржа 31,25 %.
+        $this->actAsMember($owner, $tenant)
+            ->postJson('/products/calculate', [
+                'materials' => [['material_id' => $material->id, 'qty' => 1.5]],
+                'operations' => [['operation_id' => $work->id, 'qty' => 1]],
+                'price_mode' => 'fixed',
+                'fixed_price' => 400000,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.price', 400000)
+            ->assertJsonPath('data.profit', 125000)
+            ->assertJsonPath('data.margin', 0.3125);
+
+        $this->assertSame(0, Product::query()->count());
+    }
+
     public function test_product_photo_is_stored_on_the_public_disk(): void
     {
         Storage::fake('public');

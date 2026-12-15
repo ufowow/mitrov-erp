@@ -26,7 +26,9 @@
              x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0">
         </div>
 
-        <div x-show="isOpen" class="relative mx-auto mb-6 w-full max-w-2xl rounded-lg bg-surface-card shadow-xl"
+        <div x-show="isOpen"
+             class="relative mx-auto mb-6 w-full rounded-lg bg-surface-card shadow-xl"
+             x-bind:class="mode === 'edit' ? 'max-w-4xl' : 'max-w-2xl'"
              x-transition:enter="ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-4"
              x-transition:enter-end="opacity-100 translate-y-0"
              x-transition:leave="ease-in duration-150" x-transition:leave-start="opacity-100"

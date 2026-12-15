@@ -94,8 +94,11 @@ class ProductCardTest extends TestCase
             ->assertSee('data-error-for="name"', false)
             ->assertSee('data-error-for="materials"', false)
             ->assertSee('data-error-for="operations"', false)
-            // «Закрыть» в карточке не уводит со страницы — диспатчит событие.
-            ->assertSee('close-product-editor', false);
+            // Фрагмент встроен в карточку: своей шапки с «Закрыть» нет.
+            ->assertDontSee('close-product-editor', false)
+            // Цена видна в обоих режимах; ручной режим — по умолчанию при создании.
+            ->assertSee('Цена, ₽')
+            ->assertSee('задать вручную');
     }
 
     public function test_editor_fragment_forbidden_without_edit_right(): void

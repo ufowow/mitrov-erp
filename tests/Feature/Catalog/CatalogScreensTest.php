@@ -58,7 +58,10 @@ class CatalogScreensTest extends TestCase
             ->assertSee('Изделия')
             ->assertSee('Кресло')
             ->assertSee('Добавить изделие')
-            ->assertSee(route('products.index', ['edit' => $product->id]));
+            // Карточка: строка изделия кликабельна, кнопки «Изменить» больше нет.
+            ->assertSee('data-product-row', false)
+            ->assertSee('open-product-card', false)
+            ->assertDontSee(route('products.index', ['edit' => $product->id]), false);
     }
 
     public function test_product_card_opens_for_create_and_edit(): void
@@ -81,13 +84,12 @@ class CatalogScreensTest extends TestCase
             // Часов работы как отдельного поля больше нет (дополнение №1 §1.4).
             ->assertDontSee('name="labor_hours"', false);
 
+        // Редактирование теперь в карточке (ProductCardTest); на экране — только создание.
         $this->actAsMember($owner, $tenant)
-            ->get("/products?edit={$product->id}")
+            ->get('/products')
             ->assertOk()
             ->assertSee('Кресло')
-            ->assertSee('Труба 40×40')
-            ->assertSee('materials[${index}][material_id]', false)
-            ->assertSee('operations[${index}][operation_id]', false);
+            ->assertDontSee('name="labor_hours"', false);
     }
 
     public function test_storekeeper_sees_stock_without_purchase_prices(): void

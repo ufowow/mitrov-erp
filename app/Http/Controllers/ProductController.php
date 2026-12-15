@@ -51,16 +51,13 @@ class ProductController extends Controller
         }
 
         $user = $request->user();
-        $editId = $request->integer('edit');
-        $editing = $editId > 0 ? $products->firstWhere('id', $editId) : null;
 
         return view('products.index', [
             'items' => $products->map(fn (Product $product) => $this->present($product, $user))->all(),
-            'editing' => $editing === null ? null : $this->present($editing, $user),
             // The editor data (the reference books, the custom fields, the rights).
             ...$this->editorData($this->requireTenant(), $user),
             'canEdit' => (bool) $user?->can('products.edit'),
-            'createMode' => (bool) $user?->can('products.edit') && $editing === null && $request->boolean('create'),
+            'createMode' => (bool) $user?->can('products.edit') && $request->boolean('create'),
         ]);
     }
 

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\PresentsOrders;
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
 use App\Models\Order;
+use App\Models\Product;
 use App\Services\OrderService;
 use App\Services\ReportService;
 use App\Support\TenantContext;
@@ -48,16 +49,28 @@ class ReportController extends Controller
 
         ['from' => $from, 'to' => $to] = $this->reports->resolve($preset, $data['from'] ?? null, $data['to'] ?? null);
 
+        // The sales of the products (stage 14): the whole top of the period or
+        // the single product of the deep link (?product=ID from the card). A
+        // product of another workspace is not found (the tenant scope, spec §13).
+        $productId = (int) $request->input('product');
+        $product = $productId > 0
+            ? Product::query()->where('tenant_id', $tenant->id)->findOrFail($productId)
+            : null;
+
         $period = [
             'preset' => $preset,
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
         ];
         $summary = $this->presentSummary($this->reports->summary($tenant, $from, $to), $user);
-        $rows = $this->reports->ordersWithMargins($tenant, $from, $to)
+        // With the product filter the order list follows the top: only the
+        // orders containing that product (feedback — the top link without the
+        // filter on the list was pointless).
+        $rows = $this->reports->ordersWithMargins($tenant, $from, $to, $product?->id)
             ->map(fn (array $row) => $this->presentRow($row, $user))
             ->all();
         $breakdown = $this->presentBreakdown($request, $user);
+        $productStats = $this->reports->productStats($tenant, $from, $to, $product?->id);
 
         if (! $request->wantsJson()) {
             return view('reports.index', [
@@ -67,6 +80,8 @@ class ReportController extends Controller
                 'summary' => $summary,
                 'orders' => $rows,
                 'breakdown' => $breakdown,
+                'productStats' => $productStats,
+                'product' => $product,
                 // The financial blocks of the screen follow the rights: the
                 // data is not put into the response at all without them
                 // (criterion 11.5, see DECISIONS).
@@ -82,6 +97,7 @@ class ReportController extends Controller
             'summary' => $summary,
             'data' => $rows,
             'breakdown' => $breakdown,
+            'product_stats' => $productStats,
         ]);
     }
 

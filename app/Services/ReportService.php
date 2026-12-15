@@ -9,8 +9,10 @@ use App\Models\StockMovement;
 use App\Models\Tenant;
 use App\Support\TenantSettings;
 use Carbon\Exceptions\InvalidFormatException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -124,18 +126,22 @@ class ReportService
      * summary. The items are eager loaded, the sums go through the existing
      * methods of OrderService — dozens of orders, but a single query for the
      * orders and their positions. The suggested price of rule 4 (spec §5)
-     * comes only for the low-margin ones.
+     * comes only for the low-margin ones. With $productId — only the orders
+     * containing that product (stage 14: the deep link from the top of the
+     * products filters the list too, not only the top).
      *
      * @param  Carbon  $from  see resolve()
      * @param  Carbon  $to  see resolve()
      * @return Collection<int, array<string, mixed>>
      */
-    public function ordersWithMargins(Tenant $tenant, Carbon $from, Carbon $to): Collection
+    public function ordersWithMargins(Tenant $tenant, Carbon $from, Carbon $to, ?int $productId = null): Collection
     {
         return Order::query()
             ->with(['status', 'client', 'items', 'tenant', 'costFacts', 'writeoffMovements'])
             ->where('orders.tenant_id', $tenant->id)
             ->whereBetween('orders.created_at', [$from, $to])
+            ->when($productId !== null, fn (Builder $query) => $query
+                ->whereHas('items', fn (Builder $items) => $items->where('order_items.product_id', $productId)))
             ->orderBy('number')
             ->get()
             ->map(fn (Order $order) => $this->orderRow($order))
@@ -233,6 +239,43 @@ class ReportService
         }
 
         return $data;
+    }
+
+    /**
+     * The sales of the products over the period (plan stage 14, feedback
+     * item 20): the aggregate of the order items — how many and for which
+     * amount every product was sold. The period follows the profit report
+     * (the creation date of the order, see DECISIONS) and the amount is
+     * qty × unit_price of the positions — so the sums of the products add up
+     * to the revenue of the report by construction. Sorted by the amount
+     * descending; with $productId — the single product (the deep link from
+     * the product card).
+     *
+     * @return list<array{product_id: int, name: string, qty: float, amount: int}>
+     */
+    public function productStats(Tenant $tenant, Carbon $from, Carbon $to, ?int $productId = null): array
+    {
+        return OrderItem::query()
+            ->join('orders', 'orders.id', '=', 'order_items.order_id')
+            ->join('products', 'products.id', '=', 'order_items.product_id')
+            ->where('orders.tenant_id', $tenant->id)
+            ->whereBetween('orders.created_at', [$from, $to])
+            ->when($productId !== null, fn (Builder $query) => $query->where('order_items.product_id', $productId))
+            ->groupBy('order_items.product_id', 'products.name')
+            ->orderByDesc(DB::raw('sum(order_items.qty * order_items.unit_price)'))
+            ->get([
+                'order_items.product_id',
+                'products.name',
+                DB::raw('sum(order_items.qty) as qty'),
+                DB::raw('sum(order_items.qty * order_items.unit_price) as amount'),
+            ])
+            ->map(fn (object $row): array => [
+                'product_id' => (int) $row->product_id,
+                'name' => (string) $row->name,
+                'qty' => (float) $row->qty,
+                'amount' => (int) $row->amount,
+            ])
+            ->all();
     }
 
     /**

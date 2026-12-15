@@ -8,6 +8,7 @@ use App\Models\CustomFieldDef;
 use App\Models\Material;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\DocumentService;
 use App\Services\OperationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesOrders;
@@ -123,8 +124,61 @@ class SettingsTest extends TestCase
         $this->actAsMember($owner, $tenant)->get('/products')->assertOk()->assertSee('Изделия');
     }
 
+    public function test_requisites_are_saved_and_substituted_into_documents(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+
+        // Only the filled fields are stored; the empty ones are not.
+        $this->actAsMember($owner, $tenant)
+            ->patch('/settings/requisites', [
+                'inn' => '770012345678',
+                'kpp' => '',
+                'bank' => ' АО «Банк» ',
+                'bik' => '044525000',
+                'account' => '40702810000000012345',
+                'cor_account' => '',
+                'address' => '',
+                'phone' => '',
+            ])
+            ->assertRedirect(route('settings.edit'))
+            ->assertSessionHas('success');
+
+        $requisites = $tenant->fresh()->settings['requisites'];
+
+        $this->assertSame('770012345678', $requisites['inn']);
+        $this->assertSame('АО «Банк»', $requisites['bank']);
+        $this->assertArrayNotHasKey('kpp', $requisites);
+        $this->assertArrayNotHasKey('address', $requisites);
+
+        // The requisites go into the documents by the {{tenant.*}} placeholders.
+        [$product] = $this->createPricedProduct($tenant);
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+        $template = $tenant->documentTemplates()->create([
+            'type' => 'invoice',
+            'name' => 'Счёт с реквизитами',
+            'body' => 'ИНН {{tenant.inn}}; {{tenant.bank}}, БИК {{tenant.bik}}, р/с {{tenant.account}}',
+            'is_default' => false,
+        ]);
+
+        $html = app(DocumentService::class)->renderTemplate($template, $order->refresh());
+
+        $this->assertStringContainsString('ИНН 770012345678; АО «Банк», БИК 044525000, р/с 40702810000000012345', $html);
+    }
+
+    public function test_the_requisites_screen_requires_the_settings_right(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        // The manager keeps no settings.manage (spec §6.4).
+        $manager = $this->addMember($tenant, $this->roleByName($tenant, 'Менеджер'));
+
+        $this->actAsMember($manager, $tenant)
+            ->patch('/settings/requisites', ['inn' => '1'])
+            ->assertForbidden();
+    }
+
     public function test_custom_field_defs_are_created_edited_and_deleted_via_html(): void
     {
+        [$owner, $tenant] = $this->createWorkspace();
         [$owner, $tenant] = $this->createWorkspace();
 
         // The key is generated from the label on the server (spec §4.4).

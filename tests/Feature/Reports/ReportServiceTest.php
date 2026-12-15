@@ -3,6 +3,7 @@
 namespace Tests\Feature\Reports;
 
 use App\Models\Order;
+use App\Models\Product;
 use App\Services\ReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -311,5 +312,104 @@ class ReportServiceTest extends TestCase
 
         $this->assertSame(0, $this->reports->summary($tenantA, $from, $to)['orders_count']);
         $this->assertCount(0, $this->reports->ordersWithMargins($tenantA, $from, $to));
+    }
+
+    public function test_product_stats_aggregate_the_items_of_the_period(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+
+        $this->travelTo(Carbon::parse('2026-12-05 12:00:00'));
+        $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 2]]);
+        $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+
+        // Позиция вне периода: прошлый месяц не входит в текущий.
+        $this->travelTo(Carbon::parse('2026-11-15 12:00:00'));
+        $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 10]]);
+
+        $this->travelTo(Carbon::parse('2026-12-20 12:00:00'));
+        ['from' => $from, 'to' => $to] = $this->reports->resolve(ReportService::PRESET_THIS_MONTH);
+
+        $stats = $this->reports->productStats($tenant, $from, $to);
+
+        // «Стол» 5 750 ₽: 2 + 1 позиции — 3 шт и 17 250 ₽; позиция ноября не входит.
+        $this->assertCount(1, $stats);
+        $this->assertSame($product->id, $stats[0]['product_id']);
+        $this->assertSame('Стол', $stats[0]['name']);
+        $this->assertSame(3.0, $stats[0]['qty']);
+        $this->assertSame(1725000, $stats[0]['amount']);
+    }
+
+    public function test_product_stats_sort_by_the_amount_and_take_the_single_product(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant); // Стол, 5 750 ₽
+
+        // Второе изделие с фиксированной ценой 1 000 ₽.
+        $cheap = Product::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Полка',
+            'price_mode' => 'fixed',
+            'fixed_price' => 100000,
+        ]);
+
+        $this->createOrder($owner, $tenant, [
+            ['product_id' => $product->id, 'qty' => 1], // 5 750 ₽
+            ['product_id' => $cheap->id, 'qty' => 3],   // 3 000 ₽
+        ]);
+
+        ['from' => $from, 'to' => $to] = $this->reports->resolve(ReportService::PRESET_THIS_MONTH);
+
+        $stats = $this->reports->productStats($tenant, $from, $to);
+
+        $this->assertSame(['Стол', 'Полка'], array_column($stats, 'name'));
+        $this->assertSame(575000, $stats[0]['amount']);
+        $this->assertSame(3.0, $stats[1]['qty']);
+
+        // Deep link из карточки изделия: только одна позиция.
+        $single = $this->reports->productStats($tenant, $from, $to, $cheap->id);
+        $this->assertSame([['product_id' => $cheap->id, 'name' => 'Полка', 'qty' => 3.0, 'amount' => 300000]], $single);
+    }
+
+    public function test_product_stats_add_up_to_the_report_revenue(): void
+    {
+        // Признак готовности этапа 14: суммы по изделиям совпадают с суммами
+        // позиций заказов в отчёте — тот же период и те же цены позиций.
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 2]]);
+        $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], ['prepayment' => 500000]);
+
+        ['from' => $from, 'to' => $to] = $this->reports->resolve(ReportService::PRESET_THIS_MONTH);
+
+        $revenue = $this->reports->summary($tenant, $from, $to)['revenue'];
+        $sold = array_sum(array_column($this->reports->productStats($tenant, $from, $to), 'amount'));
+
+        $this->assertSame($revenue, $sold);
+    }
+
+    public function test_orders_with_margins_follow_the_product_filter(): void
+    {
+        // Фидбек: клик по изделию в топе фильтрует и список заказов — только
+        // заказы с этим изделием.
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $cheap = Product::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Полка',
+            'price_mode' => 'fixed',
+            'fixed_price' => 100000,
+        ]);
+
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+        $cheapOrder = $this->createOrder($owner, $tenant, [['product_id' => $cheap->id, 'qty' => 3]]);
+
+        ['from' => $from, 'to' => $to] = $this->reports->resolve(ReportService::PRESET_THIS_MONTH);
+
+        $all = $this->reports->ordersWithMargins($tenant, $from, $to);
+        $this->assertSame([$order->number, $cheapOrder->number], $all->pluck('number')->all());
+
+        $filtered = $this->reports->ordersWithMargins($tenant, $from, $to, $cheap->id);
+        $this->assertSame([$cheapOrder->number], $filtered->pluck('number')->all());
     }
 }

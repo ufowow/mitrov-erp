@@ -122,6 +122,41 @@ class DocumentScreensTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_the_template_preview_shows_the_raw_body_without_substitution(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $template = $tenant->documentTemplates()->create([
+            'type' => 'invoice',
+            'name' => 'Классический счёт',
+            'body' => '<h1>Счёт № {{order.number}}</h1>',
+            'is_default' => false,
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/documents/templates/'.$template->id.'/preview')
+            ->assertOk()
+            ->assertSee('<h1>Счёт № {{order.number}}</h1>', false);
+
+        // The screen of templates carries the preview link of every template.
+        $this->actAsMember($owner, $tenant)
+            ->get('/documents/templates')
+            ->assertOk()
+            ->assertSee('Просмотр')
+            ->assertSee('href="'.route('documents.templates.preview', $template).'"', false);
+    }
+
+    public function test_the_template_preview_requires_documents_view(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        // The executor keeps no documents.view (spec §6.4).
+        $executor = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
+        $template = $tenant->documentTemplates()->firstOrFail();
+
+        $this->actAsMember($executor, $tenant)
+            ->get('/documents/templates/'.$template->id.'/preview')
+            ->assertForbidden();
+    }
+
     public function test_generation_from_the_order_card_redirects_back_to_the_card(): void
     {
         Storage::fake('local');

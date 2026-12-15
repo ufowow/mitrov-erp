@@ -176,18 +176,19 @@ class OrderScreensTest extends TestCase
             'assignee_id' => $executor->id,
         ]);
 
-        // Из позиции — переход в карточку изделия (?edit=ID), назад — «Закрыть» в редакторе (спека §8.1).
+        // Из позиции — карточка изделия в модалке (fetch products.show), без ухода со страницы.
         $this->actAsMember($owner, $tenant)
             ->get("/orders/{$order->id}")
             ->assertOk()
-            ->assertSee(route('products.index', ['edit' => $product->id]), false)
+            ->assertSee('data-product-card="'.$product->id.'"', false)
+            ->assertSee('open-product-card', false)
             ->assertSee($product->name);
 
-        // Исполнителю изделия не видны (products.view) — имя без ссылки.
+        // Исполнителю изделия не видны (products.view) — имя без кнопки.
         $this->actAsMember($executor, $tenant)
             ->get("/orders/{$order->id}")
             ->assertOk()
-            ->assertDontSee(route('products.index', ['edit' => $product->id]), false)
+            ->assertDontSee('data-product-card', false)
             ->assertSee($product->name);
     }
 
@@ -227,7 +228,9 @@ class OrderScreensTest extends TestCase
             ->assertSee('Стол')
             ->assertDontSee('5 750,00')
             ->assertDontSee('Итого')
-            ->assertDontSee('Маржа')
+            // Слово «Маржа» теперь есть в скрытой карточке изделия (маржа изделия — не маржа заказа,
+            // исполнителю она не приходит); проверяем уникальный для заказа маркер низкой маржи.
+            ->assertDontSee('ниже порога')
             ->assertDontSee('Изменить предоплату')
             ->assertDontSee('Удалить заказ');
     }

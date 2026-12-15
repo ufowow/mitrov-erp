@@ -134,12 +134,14 @@
                                 @foreach ($order['items'] as $item)
                                     <tr class="text-ink">
                                         <td class="py-2 pr-4">
-                                            {{-- Переход в карточку изделия и назад («Закрыть» в редакторе), спека §8.1 --}}
+                                            {{-- Карточка изделия в модалке (fetch products.show), без ухода со страницы --}}
                                             @if ($canProducts)
-                                                <a href="{{ route('products.index', ['edit' => $item['product_id']]) }}"
-                                                   class="text-brand-orange hover:underline whitespace-nowrap">
+                                                <button type="button"
+                                                        data-product-card="{{ $item['product_id'] }}"
+                                                        @click="$dispatch('open-product-card', { id: {{ $item['product_id'] }} })"
+                                                        class="text-brand-orange hover:underline whitespace-nowrap">
                                                     {{ $item['product_name'] }}
-                                                </a>
+                                                </button>
                                             @else
                                                 {{ $item['product_name'] }}
                                             @endif
@@ -409,6 +411,9 @@
                     @endif
                 </div>
             @endif
+
+            {{-- Карточка изделия: открытие по имени позиции (данные приносит products.show) --}}
+            @include('products._card')
         </div>
     </div>
 </x-app-layout>

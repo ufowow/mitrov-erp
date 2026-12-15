@@ -196,6 +196,17 @@ class DocumentController extends Controller
         ]);
     }
 
+    /**
+     * Просмотр шаблона на странице шаблонов: тело как есть, без подстановки
+     * данных заказа — чтобы видеть вёрстку и плейсхолдеры.
+     */
+    public function previewTemplate(DocumentTemplate $template): Response
+    {
+        $this->requireTenant();
+
+        return response($template->body)->header('Content-Type', 'text/html; charset=UTF-8');
+    }
+
     public function storeTemplate(Request $request): JsonResponse|RedirectResponse
     {
         $tenant = $this->requireTenant();

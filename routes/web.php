@@ -76,6 +76,8 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:settings.manage')->name('settings.edit');
     Route::patch('/settings', [SettingsController::class, 'update'])
         ->middleware('can:settings.manage')->name('settings.update');
+    Route::patch('/settings/requisites', [SettingsController::class, 'updateRequisites'])
+        ->middleware('can:settings.manage')->name('settings.requisites');
     Route::patch('/settings/terminology', [SettingsController::class, 'updateTerminology'])
         ->middleware('can:settings.manage')->name('settings.terminology');
     Route::post('/settings/fields', [SettingsController::class, 'storeField'])
@@ -189,6 +191,8 @@ Route::middleware('auth')->group(function () {
     // first so {document} does not swallow «templates».
     Route::get('/documents/templates', [DocumentController::class, 'templates'])
         ->middleware('can:documents.view')->name('documents.templates.index');
+    Route::get('/documents/templates/{template}/preview', [DocumentController::class, 'previewTemplate'])
+        ->middleware('can:documents.view')->name('documents.templates.preview');
     Route::post('/documents/templates', [DocumentController::class, 'storeTemplate'])
         ->middleware('can:documents.generate')->name('documents.templates.store');
     Route::patch('/documents/templates/{template}', [DocumentController::class, 'updateTemplate'])

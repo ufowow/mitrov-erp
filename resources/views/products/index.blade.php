@@ -46,6 +46,7 @@
                 @else
                     <ul class="mt-4 divide-y divide-line"
                         x-data="{
+                            deleting: false,
                             money(kopecks) {
                                 return (kopecks / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₽';
                             },
@@ -65,7 +66,7 @@
                         @foreach ($items as $item)
                             <li data-product-row="{{ $item['id'] }}"
                                 tabindex="0" role="button"
-                                @keydown.enter.prevent="$dispatch('open-product-card', { id: {{ $item['id'] }} })"
+                                @keydown.enter.self.prevent="$dispatch('open-product-card', { id: {{ $item['id'] }} })"
                                 @click="$dispatch('open-product-card', { id: {{ $item['id'] }} })"
                                 class="flex cursor-pointer flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between hover:bg-surface-hover/50 transition ease-in-out duration-150">
                                 <div class="flex min-w-0 items-center gap-3">
@@ -89,7 +90,8 @@
                                 @if ($canEdit)
                                     <div class="flex flex-wrap items-center gap-2">
                                         <button type="button"
-                                                @click="$dispatch('destroy-product', { id: {{ $item['id'] }} }); $event.stopPropagation()"
+                                                :disabled="deleting"
+                                                @click="deleting = true; $dispatch('destroy-product', { id: {{ $item['id'] }} }); $nextTick(() => deleting = false); $event.stopPropagation()"
                                                 class="{{ $linkButtonClass }}">
                                             {{ __('Удалить') }}
                                         </button>

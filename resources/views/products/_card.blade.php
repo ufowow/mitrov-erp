@@ -119,7 +119,7 @@
                                 class="inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150">
                             {{ __('Изменить') }}
                         </button>
-                        <button type="button" x-on:click="destroy()"
+                        <button type="button" x-on:click="destroy()" :disabled="busy"
                                 class="inline-flex items-center px-4 py-2 bg-transparent border border-status-danger/40 rounded-lg font-semibold text-sm text-status-danger hover:bg-status-danger/10 focus:outline-none focus:ring-2 focus:ring-status-danger/40 transition ease-in-out duration-150">
                             {{ __('Удалить') }}
                         </button>

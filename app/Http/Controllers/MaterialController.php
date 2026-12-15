@@ -90,6 +90,23 @@ class MaterialController extends Controller
         return redirect()->route('materials.index')->with('import', $result);
     }
 
+    /**
+     * The import template (feedback item 7): XLSX with the header row, so the
+     * user fills it and uploads back. The same right as the import itself.
+     */
+    public function importTemplate(ImportService $imports): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $this->requireTenant();
+
+        return response()->streamDownload(
+            function () use ($imports): void {
+                echo $imports->template();
+            },
+            'шаблон-импорта-материалов.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        );
+    }
+
     public function update(Request $request, Material $material): JsonResponse|RedirectResponse
     {
         $this->requireTenant();

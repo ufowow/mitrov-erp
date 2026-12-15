@@ -111,9 +111,13 @@ class OperationsTest extends TestCase
 
         $this->assertNull($work->fresh()->deleted_at);
 
-        // …and the HTML form does not offer the deletion of «Работа».
+        // …and the HTML form does not offer the deletion of «Работа» (the edit
+        // modal shares the URL with DELETE, so we check the confirm message).
         $screen = $this->actAsMember($owner, $tenant)->get('/operations')->assertOk();
-        $this->assertStringNotContainsString(route('operations.destroy', $work), $screen->getContent());
+        $this->assertStringNotContainsString(
+            __('Удалить операцию «:name»?', ['name' => $work->name]),
+            $screen->getContent(),
+        );
     }
 
     public function test_operations_screen_lists_operations_for_the_owner(): void
@@ -131,7 +135,45 @@ class OperationsTest extends TestCase
             ->assertSee('Работа')
             ->assertSee('системная')
             ->assertSee('подрядчик', false)
-            ->assertSee(route('operations.index', ['edit' => $work->id]));
+            // Фидбек п. 18: «Изменить» открывает модалку, а не панель ?edit=ID.
+            ->assertSee("open-modal', 'operation-modal-{$work->id}'", false);
+    }
+
+    public function test_edit_opens_in_a_modal_with_the_deep_link_and_the_validation_errors(): void
+    {
+        // Фидбек п. 18: правка операции в модалке; ?edit=ID (deep-link и возврат
+        // с ошибкой валидации) открывает её сразу со старым вводом.
+        [$owner, $tenant] = $this->createWorkspace();
+        $operation = Operation::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Лазерная резка',
+            'unit' => 'см реза',
+            'price' => 1500,
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/operations?edit='.$operation->id)
+            ->assertOk()
+            ->assertSee('operation-modal-'.$operation->id, false)
+            // Модалка открыта сразу (deep-link).
+            ->assertSee('show: true', false)
+            ->assertSee('Лазерная резка');
+
+        // Ошибка валидации PATCH возвращает на ?edit=ID — модалка снова открыта.
+        $this->actAsMember($owner, $tenant)
+            ->patch("/operations/{$operation->id}", ['name' => 'Лазерная резка', 'unit' => '', 'price' => 100])
+            ->assertRedirect(route('operations.index', ['edit' => $operation->id]))
+            ->assertSessionHasErrors('unit');
+
+        $this->actAsMember($owner, $tenant)
+            ->followingRedirects()
+            ->patch("/operations/{$operation->id}", ['name' => 'Лазерная резка', 'unit' => '', 'price' => 100])
+            ->assertOk()
+            ->assertSee('show: true', false)
+            // Старый ввод восстановлен.
+            ->assertSee('value="Лазерная резка"', false);
+
+        $this->assertSame(1500, $operation->fresh()->price);
     }
 
     public function test_operations_of_another_workspace_are_invisible(): void

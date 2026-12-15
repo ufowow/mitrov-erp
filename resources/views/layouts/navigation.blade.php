@@ -4,7 +4,9 @@
     $navItems = [
         ['key' => 'home', 'label' => 'Главная', 'href' => route('dashboard'), 'active' => request()->routeIs('dashboard')],
         ['key' => 'orders', 'label' => term('order', 'Заказы'), 'href' => route('orders.index'), 'active' => request()->routeIs('orders.index') || request()->routeIs('orders.show')],
-        ['key' => 'tasks', 'label' => 'Задания', 'href' => route('tasks.index'), 'active' => request()->routeIs('tasks.index')],
+        // Задания — только с правом просмотра: у Менеджера из пресета его нет,
+        // пункт вёл на 403 (фидбек п. 6); задания остаются доступны с экрана заказов.
+        ...(Auth::user()?->can('tasks.view') ? [['key' => 'tasks', 'label' => 'Задания', 'href' => route('tasks.index'), 'active' => request()->routeIs('tasks.index')]] : []),
         ['key' => 'clients', 'label' => 'Клиенты', 'href' => route('clients.index'), 'active' => request()->routeIs('clients.index')],
         ['key' => 'products', 'label' => term('product', 'Изделия'), 'href' => route('products.index'), 'active' => request()->routeIs('products.index')],
         ['key' => 'stock', 'label' => 'Склад', 'href' => route('stock.index'), 'active' => request()->routeIs('stock.index') || request()->routeIs('materials.index')],

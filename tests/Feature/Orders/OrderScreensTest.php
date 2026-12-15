@@ -6,7 +6,9 @@ use App\Models\Client;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Task;
+use App\Services\DocumentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesOrders;
 use Tests\Concerns\CreatesWorkspace;
 use Tests\TestCase;
@@ -43,6 +45,70 @@ class OrderScreensTest extends TestCase
             ->assertSee('Новый заказ')
             ->assertSee(route('orders.show', $order->id))
             ->assertSee(route('tasks.index'));
+    }
+
+    public function test_tasks_entry_points_follow_the_view_right(): void
+    {
+        // Фидбек п. 6: у Менеджера из пресета нет tasks.view — пункт меню и кнопка
+        // «Задания» вели на 403; без права они не рендерятся.
+        [$owner, $tenant] = $this->createWorkspace();
+        $manager = $this->addMember($tenant, $this->roleByName($tenant, 'Менеджер'));
+        $executor = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
+
+        $this->actAsMember($manager, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            ->assertDontSee(route('tasks.index'));
+
+        $this->actAsMember($executor, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            ->assertDontSee(route('tasks.index'));
+
+        // Владелец право имеет — пункт и кнопка на месте, «Взять» сабмитится формой.
+        $this->actAsMember($owner, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            ->assertSee(route('tasks.index'));
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/tasks')
+            ->assertOk()
+            // Пояснение, что такое задания (фидбек п. 6).
+            ->assertSee('менеджер создаёт его в карточке заказа')
+            ->assertSee('создайте задание из карточки заказа');
+    }
+
+    public function test_take_and_send_buttons_are_submit_buttons(): void
+    {
+        // Фидбек п. 6: «Взять» и «Отправить» раньше рендерились type="button" —
+        // формы не отправлялись.
+        Storage::fake('local');
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], [
+            'assignee_id' => $owner->id,
+        ]);
+        $task = $this->actAsMember($owner, $tenant)
+            ->postJson('/tasks', ['order_id' => $order->id, 'title' => 'Проверить швы'])
+            ->assertCreated()
+            ->json('data.id');
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/tasks')
+            ->assertOk()
+            ->assertSee('type="submit"', false);
+
+        app(DocumentService::class)->generate(
+            $order,
+            $tenant->documentTemplates()->where('type', 'invoice')->firstOrFail(),
+            $owner,
+        );
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/documents')
+            ->assertOk()
+            ->assertSee('type="submit"', false);
     }
 
     public function test_overdue_order_is_counted_and_filtered(): void
@@ -148,6 +214,9 @@ class OrderScreensTest extends TestCase
             ->assertSee('11 500,00') // total of two positions
             ->assertSee('Изменить предоплату')
             ->assertSee('name="status_id"', false)
+            // Фидбек п. 3: статус отправляется выбором select, кнопки «Изменить» нет.
+            ->assertSee('x-on:change="$el.submit()"', false)
+            ->assertDontSee('Изменить</button>', false)
             ->assertSee('Удалить заказ');
 
         $this->actAsMember($owner, $tenant)
@@ -412,6 +481,31 @@ class OrderScreensTest extends TestCase
             ->assertSee('data-board-card="'.$order->id.'"', false)
             ->assertSee('draggable="true"', false)
             ->assertSee('data-status-id', false);
+    }
+
+    public function test_board_carries_recount_data_for_top_metrics(): void
+    {
+        // Фидбек пп. 4, 17: после drag-n-drop верхние счётчики пересчитываются без
+        // перезагрузки — доска отдаёт флаги колонок и карточек для recount().
+        [$owner, $tenant] = $this->createWorkspace();
+        [$product] = $this->createPricedProduct($tenant);
+        $overdue = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], [
+            'due_date' => now()->subDay()->toDateString(),
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/orders')
+            ->assertOk()
+            // Метрики в Alpine-состоянии и пересчёт после успешного сброса.
+            ->assertSee('metrics:', false)
+            ->assertSee('recount()', false)
+            ->assertSee('this.recount()', false)
+            // Флаги колонок: финал и «к отгрузке».
+            ->assertSee('data-final="1"', false)
+            ->assertSee('data-ready="1"', false)
+            // Карточка с признаками для пересчёта.
+            ->assertSee('data-overdue="1"', false)
+            ->assertSee('data-balance="', false);
     }
 
     public function test_board_card_without_the_change_status_right_is_not_draggable(): void

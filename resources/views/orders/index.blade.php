@@ -33,6 +33,13 @@
                 rows: @js($rowsInit),
                 seq: {{ count($rowsInit) }},
                 rub: @js(((int) (old('prepayment') ?? 0)) / 100),
+                metrics: @js($metrics),
+                // Фидбек пп. 4, 17: после drag-n-drop счётчики сверху пересчитываются
+                // без перезагрузки (recount() доски). Формат денег — как у $money в PHP.
+                money(kop) {
+                    const [int, frac] = ((Number(kop) || 0) / 100).toFixed(2).split('.');
+                    return int.replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ',' + frac + ' ₽';
+                },
                 addRow() { this.rows.push({ uid: ++this.seq, product_id: '', qty: 1 }); },
                 removeRow(index) { this.rows.splice(index, 1); },
              }">
@@ -52,31 +59,32 @@
                 </div>
             @endif
 
-            {{-- Показатели сверху (спека §8.1, §9). «К получению» — деньги, исполнителю не видны. --}}
+            {{-- Показатели сверху (спека §8.1, §9). «К получению» — деньги, исполнителю не видны.
+                 Значения в Alpine-состоянии (metrics) — доска обновляет их после drag-n-drop. --}}
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div class="p-4 bg-surface-card shadow sm:rounded-lg">
                     <div class="text-xs text-ink-secondary">{{ __('В работе') }}</div>
-                    <div class="mt-1 text-2xl font-semibold text-ink">{{ $metrics['in_work'] }}</div>
+                    <div class="mt-1 text-2xl font-semibold text-ink" x-text="metrics.in_work">{{ $metrics['in_work'] }}</div>
                 </div>
 
                 <div class="p-4 bg-surface-card shadow sm:rounded-lg">
                     <div class="text-xs text-ink-secondary">{{ __('К отгрузке') }}</div>
-                    <div class="mt-1 text-2xl font-semibold text-ink">{{ $metrics['to_ship'] }}</div>
+                    <div class="mt-1 text-2xl font-semibold text-ink" x-text="metrics.to_ship">{{ $metrics['to_ship'] }}</div>
                 </div>
 
                 @if ($canPrices)
                     <div class="p-4 bg-surface-card shadow sm:rounded-lg">
                         <div class="text-xs text-ink-secondary">{{ __('К получению') }}</div>
-                        <div class="mt-1 text-2xl font-semibold text-ink">{{ $money($metrics['to_receive']) }}</div>
+                        <div class="mt-1 text-2xl font-semibold text-ink" x-text="money(metrics.to_receive)">{{ $money($metrics['to_receive']) }}</div>
                     </div>
                 @endif
 
                 <a href="{{ route('orders.index', ['due' => 'overdue']) }}"
                    class="p-4 bg-surface-card shadow sm:rounded-lg hover:bg-surface-hover transition ease-in-out duration-150">
                     <div class="text-xs text-ink-secondary">{{ __('Просроченные') }}</div>
-                    <div class="mt-1 text-2xl font-semibold {{ $metrics['overdue'] > 0 ? 'text-status-danger' : 'text-ink' }}">
-                        {{ $metrics['overdue'] }}
-                    </div>
+                    <div class="mt-1 text-2xl font-semibold"
+                         :class="metrics.overdue > 0 ? 'text-status-danger' : 'text-ink'"
+                         x-text="metrics.overdue">{{ $metrics['overdue'] }}</div>
                 </a>
             </div>
 
@@ -108,7 +116,10 @@
                     </form>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        <a href="{{ route('tasks.index') }}" class="{{ $linkButtonClass }}">{{ __('Задания') }}</a>
+                        {{-- Экран заданий требует tasks.view: без права ссылка вела на 403 --}}
+                        @if (Auth::user()?->can('tasks.view'))
+                            <a href="{{ route('tasks.index') }}" class="{{ $linkButtonClass }}">{{ __('Задания') }}</a>
+                        @endif
 
                         @if ($canCreate)
                             <x-primary-button type="button" x-show="! creating" @click="creating = true">
@@ -298,6 +309,7 @@
                         dragId: null,
                         over: null,
                         error: '',
+                        canPrices: @js($canPrices),
                         emptyHtml: '<div data-board-empty class=\'rounded-md border border-dashed border-line py-6 text-center text-xs text-ink-secondary\'>' + @js(__('Пусто')) + '</div>',
                         bump(column, delta) {
                             const el = column.querySelector('[data-board-count]');
@@ -312,6 +324,22 @@
                             if (! list.querySelector('[data-board-card]') && ! list.querySelector('[data-board-empty]')) {
                                 list.insertAdjacentHTML('beforeend', this.emptyHtml);
                             }
+                        },
+                        // Пересчёт показателей сверху из колонок доски — те же правила, что в
+                        // OrderController::metrics(): «к отгрузке» — колонка ready, финальные не в работе,
+                        // «к получению» — остатки незавершённых, просрочка — независимо от финала.
+                        recount() {
+                            let inWork = 0, toShip = 0, toReceive = 0, overdue = 0;
+                            this.$root.querySelectorAll('[data-board-column]').forEach((column) => {
+                                const cards = column.querySelectorAll('[data-board-card]');
+                                if (column.dataset.final !== '1') {
+                                    if (column.dataset.ready === '1') toShip += cards.length;
+                                    else inWork += cards.length;
+                                    cards.forEach((card) => { toReceive += Number(card.dataset.balance || 0); });
+                                }
+                                cards.forEach((card) => { if (card.dataset.overdue === '1') overdue++; });
+                            });
+                            this.metrics = { in_work: inWork, to_ship: toShip, to_receive: toReceive, overdue: overdue };
                         },
                         // Подсветка гаснет только когда курсор покинул колонку целиком:
                         // dragleave стреляет и при входе на карточку-ребёнка.
@@ -348,6 +376,7 @@
                                 });
                                 if (!res.ok) throw new Error();
                                 this.error = '';
+                                this.recount();
                             } catch {
                                 home.appendChild(card);
                                 this.hideEmpty(source);
@@ -370,6 +399,8 @@
                                 <div class="w-64 shrink-0 rounded-lg border border-line bg-surface-hover bg-surface-card/50 transition-shadow duration-150"
                                      data-board-column="{{ $column['status']->key }}"
                                      data-status-id="{{ $column['status']->id }}"
+                                     data-final="{{ $column['status']->is_final ? '1' : '0' }}"
+                                     data-ready="{{ $column['status']->key === 'ready' ? '1' : '0' }}"
                                      @dragover.prevent="over = {{ $column['status']->id }}"
                                      @dragleave="leave($event)"
                                      @drop.prevent="drop($event)"
@@ -385,9 +416,13 @@
                                         @forelse ($column['rows'] as $row)
                                             @php($overdue = $row['due_date'] !== null && $row['due_date'] < $today)
                                             <a href="{{ route('orders.show', $row['id']) }}"
+                                               {{-- Атрибуты пересчёта — на всех карточках, двигаемых и нет:
+                                                    recount() считает колонки по [data-board-card] --}}
+                                               data-board-card="{{ $row['id'] }}"
+                                               data-overdue="{{ $overdue ? '1' : '0' }}"
+                                               @if ($canPrices) data-balance="{{ $row['balance_due'] }}" @endif
                                                @if ($row['can_change_status'])
                                                    draggable="true"
-                                                   data-board-card="{{ $row['id'] }}"
                                                    @dragstart="dragId = {{ $row['id'] }}"
                                                @endif
                                                class="block rounded-md border border-line bg-surface-card p-3 hover:border-brand transition ease-in-out duration-150{{ $row['can_change_status'] ? ' cursor-grab' : '' }}">

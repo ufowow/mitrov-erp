@@ -22,7 +22,13 @@
 
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <div class="flex items-center justify-between gap-3">
-                    <h3 class="font-semibold text-lg text-ink">{{ __('Задания мастерской') }}</h3>
+                    <div>
+                        <h3 class="font-semibold text-lg text-ink">{{ __('Задания мастерской') }}</h3>
+                        {{-- Фидбек п. 6: пояснить на экране, что такое задания --}}
+                        <p class="mt-1 text-sm text-ink-secondary">
+                            {{ __('Задание — работа по заказу: менеджер создаёт его в карточке заказа, исполнитель берёт и завершает.') }}
+                        </p>
+                    </div>
 
                     <a href="{{ route('orders.index') }}"
                        class="text-sm text-ink-secondary hover:text-ink underline">
@@ -31,7 +37,7 @@
                 </div>
 
                 @if (empty($tasks))
-                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Заданий пока нет') }}</p>
+                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Заданий пока нет — создайте задание из карточки заказа') }}</p>
                 @else
                     <ul class="mt-4 divide-y divide-line">
                         @foreach ($tasks as $task)
@@ -63,7 +69,7 @@
                                         && ($task['assignee_id'] === null || $task['assignee_id'] === $userId || $scopeTake === 'all'))
                                         <form method="POST" action="{{ route('tasks.take', $task['id']) }}">
                                             @csrf
-                                            <x-secondary-button>{{ __('Взять') }}</x-secondary-button>
+                                            <x-secondary-button type="submit">{{ __('Взять') }}</x-secondary-button>
                                         </form>
                                     @endif
 

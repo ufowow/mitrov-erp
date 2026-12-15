@@ -151,6 +151,46 @@ class CatalogScreensTest extends TestCase
             ->assertSee('создан');
     }
 
+    public function test_client_row_opens_the_view_modal(): void
+    {
+        // Фидбек п. 8: клик по строке клиента — просмотр в модалке, как у изделий;
+        // редактирование остаётся на странице (?edit=ID).
+        [$owner, $tenant] = $this->createWorkspace();
+        $client = Client::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Иван Петров',
+            'phone' => '+7 900 123-45-67',
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/clients')
+            ->assertOk()
+            // Строка кликабельна, модалка слушает событие.
+            ->assertSee("open-client-card', {$client->id}", false)
+            ->assertSee('x-on:open-client-card.window', false)
+            // Данные клиента едут в модалку со страницы.
+            ->assertSee('+7 900 123-45-67', false)
+            // Редактирование не переехало в модалку — ссылка ?edit на месте.
+            ->assertSee(route('clients.index', ['edit' => $client->id]));
+    }
+
+    public function test_stock_forms_use_half_unit_steps_for_price_and_quantities(): void
+    {
+        // Фидбек пп. 1–2: шаг цены и количеств 0,5 — доли (мин. остаток, партия) остаются мелкими.
+        [$owner, $tenant] = $this->createWorkspace();
+        Material::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Труба 40×40', 'unit' => 'м']);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/stock')
+            ->assertOk()
+            ->assertSee('id="receive-qty" name="qty" type="number" step="0.5"', false)
+            ->assertSee('id="receive-price" type="number" min="0" step="0.5"', false)
+            ->assertSee('id="material-price" type="number" min="0" step="0.5"', false)
+            // Доли: минимальный остаток и размер партии.
+            ->assertSee('name="min_stock_qty" type="number" min="0" step="0.001"', false)
+            ->assertSee('name="lot_size" type="number" min="0" step="0.001"', false);
+    }
+
     public function test_material_is_created_from_html_form(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

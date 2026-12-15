@@ -72,7 +72,7 @@
 
                         <div>
                             <x-input-label for="receive-qty" :value="__('Количество')" />
-                            <x-text-input id="receive-qty" name="qty" type="number" step="0.001" min="0.001"
+                            <x-text-input id="receive-qty" name="qty" type="number" step="0.5" min="0.5"
                                           class="block mt-1 w-full" :value="old('qty')" />
                             <x-input-error :messages="$errors->get('qty')" class="mt-2" />
                         </div>
@@ -82,7 +82,7 @@
                                  пустое поле уходит пустым — приход берёт цену справочника --}}
                             <div>
                                 <x-input-label for="receive-price" :value="__('Цена за единицу, ₽')" />
-                                <x-text-input id="receive-price" type="number" min="0" step="0.01"
+                                <x-text-input id="receive-price" type="number" min="0" step="0.5"
                                               x-model.number="priceRub" class="block mt-1 w-full" />
                                 <input type="hidden" name="unit_price"
                                        :value="Number(priceRub) > 0 ? Math.round(Number(priceRub) * 100) : ''">
@@ -143,6 +143,12 @@
                         <input type="file" name="file" accept=".csv,.xlsx" required
                                class="block w-full sm:w-96 text-sm text-ink-secondary file:mr-3 file:rounded-md file:border-0 file:bg-surface-hover file:bg-surface-card file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink hover:file:bg-surface-hover" />
                         <x-primary-button>{{ __('Импортировать') }}</x-primary-button>
+                        {{-- Скачиваемый шаблон (фидбек п. 7): заполнил — загрузил обратно --}}
+                        <a href="{{ route('materials.import.template') }}"
+                           download
+                           class="text-sm text-ink-secondary underline hover:text-ink whitespace-nowrap">
+                            {{ __('Скачать шаблон') }}
+                        </a>
                     </form>
                     <x-input-error :messages="$errors->get('file')" class="mt-2" />
                 </div>

@@ -46,7 +46,7 @@
 
             <div>
                 <x-input-label for="material-price" :value="__('Цена закупки, ₽')" />
-                <x-text-input id="material-price" type="number" min="0" step="0.01"
+                <x-text-input id="material-price" type="number" min="0" step="0.5"
                               x-model.number="rub" class="block mt-1 w-full" />
                 {{-- в БД цена хранится копейками --}}
                 <input type="hidden" name="price" :value="Math.round((Number(rub) || 0) * 100)">

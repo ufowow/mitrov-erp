@@ -68,7 +68,20 @@ class OperationController extends Controller
     {
         $this->requireTenant();
 
-        $attributes = $this->attributes($request);
+        try {
+            $attributes = $this->attributes($request);
+        } catch (ValidationException $e) {
+            // Фидбек п. 18: форма правки в модалке — с ошибками открываем её же
+            // (?edit=ID), старый ввод сохраняется.
+            if ($request->wantsJson()) {
+                throw $e;
+            }
+
+            return redirect()->route('operations.index', ['edit' => $operation->id])
+                ->withInput()
+                ->withErrors($e->errors());
+        }
+
         $oldPrice = (int) $operation->price;
 
         $operation->update($attributes);

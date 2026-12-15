@@ -115,6 +115,9 @@ Route::middleware('auth')->group(function () {
     // materials — the import creates the same records.
     Route::post('/materials/import', [MaterialController::class, 'import'])
         ->middleware('can:stock.edit')->name('materials.import');
+    // Скачиваемый шаблон импорта (фидбек п. 7): то же право, что у импорта.
+    Route::get('/materials/import/template', [MaterialController::class, 'importTemplate'])
+        ->middleware('can:stock.edit')->name('materials.import.template');
     Route::patch('/materials/{material}', [MaterialController::class, 'update'])
         ->middleware('can:stock.edit')->name('materials.update');
     Route::delete('/materials/{material}', [MaterialController::class, 'destroy'])

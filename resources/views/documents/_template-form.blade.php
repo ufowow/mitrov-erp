@@ -48,6 +48,14 @@
         </div>
 
         <div class="mt-4">
+            <x-input-label for="template-description" :value="__('Описание')" />
+            <x-text-input id="template-description" name="description" class="block mt-1 w-full" autocomplete="off"
+                          placeholder="{{ __('Для чего шаблон — показывается в списке') }}"
+                          :value="old('description', $template?->description)" />
+            <x-input-error :messages="$errors->get('description')" class="mt-2" />
+        </div>
+
+        <div class="mt-4">
             <x-input-label for="template-body" :value="__('HTML шаблона')" />
             <textarea id="template-body" name="body" rows="12" required
                       class="block mt-1 w-full font-mono text-xs border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">{{ old('body', $template?->body) }}</textarea>

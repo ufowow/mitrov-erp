@@ -43,7 +43,12 @@
                 @else
                     <ul class="mt-4 divide-y divide-line">
                         @foreach ($clients as $client)
-                            <li class="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+                            {{-- Клик по строке открывает модалку просмотра (фидбек п. 8);
+                                 кнопки «Изменить»/«Удалить» не должны её открывать --}}
+                            <li tabindex="0" role="button"
+                                @click="$dispatch('open-client-card', {{ $client->id }})"
+                                @keydown.enter.self.prevent="$dispatch('open-client-card', {{ $client->id }})"
+                                class="flex cursor-pointer flex-col gap-3 py-4 transition ease-in-out duration-150 hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
                                 <div class="min-w-0">
                                     <span class="font-medium text-ink">{{ $client->name }}</span>
                                     <div class="mt-1 text-xs text-ink-secondary">
@@ -56,8 +61,9 @@
                                 </div>
 
                                 @if ($canEdit)
-                                    <div class="flex flex-wrap items-center gap-2">
+                                    <div class="flex flex-wrap items-center gap-2" @click.stop>
                                         <a href="{{ route('clients.index', ['edit' => $client->id]) }}"
+                                           @keydown.enter.stop
                                            class="inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150">
                                             {{ __('Изменить') }}
                                         </a>
@@ -75,6 +81,9 @@
                     </ul>
                 @endif
             </div>
+
+            {{-- Модалка просмотра клиента --}}
+            @include('clients._card')
         </div>
     </div>
 </x-app-layout>

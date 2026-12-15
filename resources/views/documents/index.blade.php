@@ -87,8 +87,9 @@
                                                 <span class="text-ink-secondary">{{ __('не отправлен') }}</span>
                                             @endif
                                         </td>
-                                        <td class="py-3">
-                                            <div class="flex flex-wrap items-center justify-end gap-2">
+                                        {{-- nowrap: кнопки строки не переносятся на новую строку (фидбек п. 12) --}}
+                                        <td class="py-3 whitespace-nowrap">
+                                            <div class="flex items-center justify-end gap-2">
                                                 {{-- Предпросмотр — готовый HTML шаблона, без вёрстки экранов (спека §8.5) --}}
                                                 <a href="{{ route('documents.show', $document['id']) }}" target="_blank"
                                                    class="text-brand-orange hover:underline whitespace-nowrap">
@@ -103,7 +104,7 @@
                                                 @if ($canSend && $document['sent_at'] === null)
                                                     <form method="POST" action="{{ route('documents.send', $document['id']) }}">
                                                         @csrf
-                                                        <x-secondary-button>{{ __('Отправить') }}</x-secondary-button>
+                                                        <x-secondary-button type="submit">{{ __('Отправить') }}</x-secondary-button>
                                                     </form>
                                                 @endif
 

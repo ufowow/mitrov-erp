@@ -1,7 +1,11 @@
 @php
     // $operation — редактируемая операция или null при создании.
+    // $modalName — имя x-modal, когда форма правки открыта в модалке (фидбек п. 18):
+    // «Закрыть» закрывает модалку, id полей получают суффикс — форм на странице несколько.
     // Цена вводится в рублях и уходит в форму копейками (деньги хранятся в копейках, спека §4).
     $isCreate = $operation === null;
+    $modalName ??= null;
+    $suffix = $isCreate ? '-new' : '-'.$operation->id;
     $priceRub = old('price') !== null ? ((int) old('price')) / 100 : (($operation?->price ?? 0) / 100);
     $kind = old('kind', $operation?->kind ?? 'internal');
 @endphp
@@ -13,10 +17,10 @@
         </h4>
 
         @if (! $isCreate)
-            <a href="{{ route('operations.index') }}"
-               class="text-sm text-ink-secondary hover:text-ink underline">
+            <button type="button" @click="$dispatch('close-modal', '{{ $modalName }}')"
+                    class="text-sm text-ink-secondary hover:text-ink underline">
                 {{ __('Закрыть') }}
-            </a>
+            </button>
         @endif
     </div>
 
@@ -29,22 +33,22 @@
 
         <div class="grid gap-4 sm:grid-cols-2">
             <div>
-                <x-input-label for="operation-name" :value="__('Наименование')" />
-                <x-text-input id="operation-name" name="name" class="block mt-1 w-full"
-                              :value="old('name', $operation?->name)" required autofocus autocomplete="off" />
+                <x-input-label for="operation-name{{ $suffix }}" :value="__('Наименование')" />
+                <x-text-input id="operation-name{{ $suffix }}" name="name" class="block mt-1 w-full"
+                              :value="old('name', $operation?->name)" required autocomplete="off" />
                 <x-input-error :messages="$errors->get('name')" class="mt-2" />
             </div>
 
             <div>
-                <x-input-label for="operation-unit" :value="__('Единица')" />
-                <x-text-input id="operation-unit" name="unit" class="block mt-1 w-full"
+                <x-input-label for="operation-unit{{ $suffix }}" :value="__('Единица')" />
+                <x-text-input id="operation-unit{{ $suffix }}" name="unit" class="block mt-1 w-full"
                               :value="old('unit', $operation?->unit)" required autocomplete="off" placeholder="ч, изделие, м², см реза" />
                 <x-input-error :messages="$errors->get('unit')" class="mt-2" />
             </div>
 
             <div>
-                <x-input-label for="operation-price" :value="__('Цена за единицу, ₽')" />
-                <x-text-input id="operation-price" type="number" min="0" step="0.01"
+                <x-input-label for="operation-price{{ $suffix }}" :value="__('Цена за единицу, ₽')" />
+                <x-text-input id="operation-price{{ $suffix }}" type="number" min="0" step="0.01"
                               x-model.number="rub" class="block mt-1 w-full" />
                 {{-- в БД цена хранится копейками --}}
                 <input type="hidden" name="price" :value="Math.round((Number(rub) || 0) * 100)">
@@ -52,8 +56,8 @@
             </div>
 
             <div>
-                <x-input-label for="operation-kind" :value="__('Тип')" />
-                <select id="operation-kind" name="kind"
+                <x-input-label for="operation-kind{{ $suffix }}" :value="__('Тип')" />
+                <select id="operation-kind{{ $suffix }}" name="kind"
                         class="block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
                     <option value="internal" @selected($kind === 'internal')>{{ __('Свои работы') }}</option>
                     <option value="external" @selected($kind === 'external')>{{ __('Подрядчик') }}</option>
@@ -62,8 +66,8 @@
             </div>
 
             <div class="sm:col-span-2">
-                <x-input-label for="operation-note" :value="__('Заметка (необязательно)')" />
-                <x-text-input id="operation-note" name="note" class="block mt-1 w-full"
+                <x-input-label for="operation-note{{ $suffix }}" :value="__('Заметка (необязательно)')" />
+                <x-text-input id="operation-note{{ $suffix }}" name="note" class="block mt-1 w-full"
                               :value="old('note', $operation?->note)" autocomplete="off" placeholder="кто подрядчик, условия" />
                 <x-input-error :messages="$errors->get('note')" class="mt-2" />
             </div>

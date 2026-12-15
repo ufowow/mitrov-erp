@@ -277,6 +277,7 @@ class DocumentController extends Controller
             'type' => $template->type,
             'name' => $template->name,
             'body' => $template->body,
+            'description' => $template->description,
             'is_default' => $template->is_default,
         ];
     }
@@ -311,7 +312,7 @@ class DocumentController extends Controller
     }
 
     /**
-     * @return array{type: string, name: string, body: string, is_default: bool}
+     * @return array{type: string, name: string, body: string, description: string|null, is_default: bool}
      */
     protected function validateTemplate(Request $request): array
     {
@@ -319,6 +320,7 @@ class DocumentController extends Controller
             'type' => ['required', Rule::in([DocumentTemplate::TYPE_INVOICE, DocumentTemplate::TYPE_ACT])],
             'name' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:50000'],
+            'description' => ['nullable', 'string', 'max:500'],
         ]);
 
         $data['is_default'] = $request->boolean('is_default');

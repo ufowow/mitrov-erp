@@ -79,9 +79,11 @@
                                         @endif
                                     </div>
 
-                                    {{-- Короткая подсказка о содержимом: теги убираются, остаётся текст --}}
+                                    {{-- Фидбек п. 11: описание шаблона; без него — обрезок тела (дефолтные шаблоны) --}}
                                     <div class="mt-0.5 text-xs text-ink-secondary truncate">
-                                        {{ mb_strimwidth(strip_tags($template->body), 0, 90, '…') }}
+                                        {{ $template->description !== null && $template->description !== ''
+                                            ? $template->description
+                                            : mb_strimwidth(strip_tags($template->body), 0, 90, '…') }}
                                     </div>
                                 </div>
 

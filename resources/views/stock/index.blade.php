@@ -82,7 +82,8 @@
                                  пустое поле уходит пустым — приход берёт цену справочника --}}
                             <div>
                                 <x-input-label for="receive-price" :value="__('Цена за единицу, ₽')" />
-                                <x-text-input id="receive-price" type="number" min="0" step="0.5"
+                                {{-- Цена без шага 0,5 — до копеек (фидбек: округление цены убрано) --}}
+                                <x-text-input id="receive-price" type="number" min="0" step="0.01"
                                               x-model.number="priceRub" class="block mt-1 w-full" />
                                 <input type="hidden" name="unit_price"
                                        :value="Number(priceRub) > 0 ? Math.round(Number(priceRub) * 100) : ''">

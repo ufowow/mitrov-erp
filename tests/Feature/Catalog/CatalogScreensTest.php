@@ -185,7 +185,8 @@ class CatalogScreensTest extends TestCase
 
     public function test_stock_forms_use_half_unit_steps_for_price_and_quantities(): void
     {
-        // Фидбек пп. 1–2: шаг цены и количеств 0,5 — доли (мин. остаток, партия) остаются мелкими.
+        // Фидбек пп. 1–2: количества с шагом 0,5; цены — до копеек (округление цены убрано);
+        // доли (мин. остаток, партия) остаются мелкими.
         [$owner, $tenant] = $this->createWorkspace();
         Material::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Труба 40×40', 'unit' => 'м']);
 
@@ -193,8 +194,8 @@ class CatalogScreensTest extends TestCase
             ->get('/stock')
             ->assertOk()
             ->assertSee('id="receive-qty" name="qty" type="number" step="0.5"', false)
-            ->assertSee('id="receive-price" type="number" min="0" step="0.5"', false)
-            ->assertSee('id="material-price" type="number" min="0" step="0.5"', false)
+            ->assertSee('id="receive-price" type="number" min="0" step="0.01"', false)
+            ->assertSee('id="material-price" type="number" min="0" step="0.01"', false)
             // Доли: минимальный остаток и размер партии.
             ->assertSee('name="min_stock_qty" type="number" min="0" step="0.001"', false)
             ->assertSee('name="lot_size" type="number" min="0" step="0.001"', false);

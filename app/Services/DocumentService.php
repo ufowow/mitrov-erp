@@ -9,6 +9,7 @@ use App\Models\OrderItem;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\AuditLogger;
+use App\Support\MoneyToWords;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Facades\DB;
@@ -129,8 +130,21 @@ class DocumentService
     {
         $client = $order->client;
 
+        // The requisites of the workshop (spec §8.5) come from the settings
+        // screen; an unfilled one comes out as an empty string, like the rest.
+        $requisites = $order->tenant->settings['requisites'] ?? [];
+        $requisite = fn (string $key): string => (string) ($requisites[$key] ?? '');
+
         return [
             '{{tenant.name}}' => (string) $order->tenant->name,
+            '{{tenant.inn}}' => $requisite('inn'),
+            '{{tenant.kpp}}' => $requisite('kpp'),
+            '{{tenant.address}}' => $requisite('address'),
+            '{{tenant.phone}}' => $requisite('phone'),
+            '{{tenant.bank}}' => $requisite('bank'),
+            '{{tenant.bik}}' => $requisite('bik'),
+            '{{tenant.account}}' => $requisite('account'),
+            '{{tenant.cor_account}}' => $requisite('cor_account'),
             '{{date}}' => now()->format('d.m.Y'),
             '{{order.number}}' => $order->number,
             '{{order.due_date}}' => $order->due_date?->format('d.m.Y') ?? '',
@@ -141,25 +155,49 @@ class DocumentService
             // The client has no address in the MVP (spec §4.2) — empty until it appears.
             '{{client.address}}' => (string) ($client?->getAttribute('address') ?? ''),
             '{{items.rows}}' => $this->itemRows($order),
+            // The extended rows for the classic invoice: №, unit «шт».
+            '{{items.rows_full}}' => $this->itemRows($order, true),
+            '{{items.count}}' => (string) $order->items->count(),
             '{{order.total}}' => $this->formatMoney($this->orders->total($order)),
+            '{{order.total_words}}' => MoneyToWords::format($this->orders->total($order)),
             '{{order.prepayment}}' => $this->formatMoney($order->prepayment),
+            // The totals line «Внесена предоплата» only when there is one —
+            // the template body is static HTML, no conditions of its own.
+            '{{order.prepayment_row}}' => $order->prepayment > 0
+                ? '<div class="row"><span>Внесена предоплата:</span><span>'.$this->formatMoney($order->prepayment).'</span></div>'
+                : '',
             '{{order.balance_due}}' => $this->formatMoney($this->orders->balanceDue($order)),
         ];
     }
 
     /**
-     * Rows of the items table put instead of {{items.rows}}: the placeholder
-     * sits inside `<tbody>…</tbody>` of the default templates, so the whole
-     * `<tr>` markup of the rows belongs to the service.
+     * Rows of the items table put instead of {{items.rows}} / {{items.rows_full}}:
+     * the placeholder sits inside `<tbody>…</tbody>` of the templates, so the
+     * whole `<tr>` markup of the rows belongs to the service. The full variant
+     * (the classic invoice) adds the number of the position and the unit «шт»
+     * — the products have no unit of their own (see DECISIONS).
      */
-    protected function itemRows(Order $order): string
+    protected function itemRows(Order $order, bool $full = false): string
     {
-        return $order->items->map(fn (OrderItem $item): string => '<tr>'
-            .'<td>'.e($item->product?->name).'</td>'
-            .'<td>'.$this->formatQty((float) $item->qty).'</td>'
-            .'<td class="amount">'.$this->formatMoney($item->unit_price).'</td>'
-            .'<td class="amount">'.$this->formatMoney($this->lineAmount($item)).'</td>'
-            .'</tr>')->implode('');
+        return $order->items->values()->map(function (OrderItem $item, int $index) use ($full): string {
+            if (! $full) {
+                return '<tr>'
+                    .'<td>'.e($item->product?->name).'</td>'
+                    .'<td>'.$this->formatQty((float) $item->qty).'</td>'
+                    .'<td class="amount">'.$this->formatMoney($item->unit_price).'</td>'
+                    .'<td class="amount">'.$this->formatMoney($this->lineAmount($item)).'</td>'
+                    .'</tr>';
+            }
+
+            return '<tr>'
+                .'<td class="c">'.($index + 1).'</td>'
+                .'<td>'.e($item->product?->name).'</td>'
+                .'<td class="r">'.$this->formatQty((float) $item->qty).'</td>'
+                .'<td class="c">шт</td>'
+                .'<td class="r">'.$this->formatMoney($item->unit_price).'</td>'
+                .'<td class="r">'.$this->formatMoney($this->lineAmount($item)).'</td>'
+                .'</tr>';
+        })->implode('');
     }
 
     /**

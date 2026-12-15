@@ -122,6 +122,42 @@
                 </form>
             </div>
 
+            {{-- Блок «Реквизиты»: подставляются в документы плейсхолдерами {{tenant.*}} (счет, акт) --}}
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                <h3 class="font-semibold text-lg text-ink">{{ __('Реквизиты') }}</h3>
+                <p class="mt-1 text-sm text-ink-secondary">
+                    {{ __('Попадают в счета и акты. Пустое поле не выводится в документе.') }}
+                </p>
+
+                @php $requisites = $settings['requisites'] ?? []; @endphp
+
+                <form method="POST" action="{{ route('settings.requisites') }}"
+                      class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 sm:items-start">
+                    @csrf
+                    @method('PATCH')
+
+                    @foreach ([['inn', 'ИНН'], ['kpp', 'КПП'], ['phone', 'Телефон'], ['bank', 'Банк'], ['bik', 'БИК'], ['account', 'Расчётный счёт'], ['cor_account', 'Корр. счёт']] as [$key, $label])
+                        <div>
+                            <x-input-label :for="'req-'.$key" :value="$label" />
+                            <x-text-input :id="'req-'.$key" name="{{ $key }}" maxlength="{{ $key === 'bank' ? 255 : 30 }}"
+                                          class="block mt-1 w-full" :value="old($key, $requisites[$key] ?? '')" autocomplete="off" />
+                            <x-input-error :messages="$errors->get($key)" class="mt-2" />
+                        </div>
+                    @endforeach
+
+                    <div class="sm:col-span-2 lg:col-span-4">
+                        <x-input-label for="req-address" :value="__('Адрес')" />
+                        <x-text-input id="req-address" name="address" class="block mt-1 w-full"
+                                      :value="old('address', $requisites['address'] ?? '')" autocomplete="off" />
+                        <x-input-error :messages="$errors->get('address')" class="mt-2" />
+                    </div>
+
+                    <div class="sm:col-span-2 lg:col-span-4">
+                        <x-primary-button>{{ __('Сохранить реквизиты') }}</x-primary-button>
+                    </div>
+                </form>
+            </div>
+
             {{-- Блок «Терминология» (спека §4.4): словарь в tenants.settings; пустое поле — сброс на дефолт --}}
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <h3 class="font-semibold text-lg text-ink">{{ __('Терминология') }}</h3>

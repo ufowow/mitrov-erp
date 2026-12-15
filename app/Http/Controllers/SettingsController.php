@@ -99,6 +99,40 @@ class SettingsController extends Controller
     }
 
     /**
+     * The requisites of the workshop for the documents (the bank, the INN…):
+     * they live in `tenants.settings['requisites']` and are substituted into
+     * the documents by the {{tenant.*}} placeholders. Empty fields are not
+     * stored at all — nothing to clean up later.
+     */
+    public function updateRequisites(Request $request): RedirectResponse
+    {
+        $tenant = $this->requireTenant();
+
+        $data = $request->validate([
+            'inn' => ['nullable', 'string', 'max:20'],
+            'kpp' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'bank' => ['nullable', 'string', 'max:255'],
+            'bik' => ['nullable', 'string', 'max:20'],
+            'account' => ['nullable', 'string', 'max:30'],
+            'cor_account' => ['nullable', 'string', 'max:30'],
+        ]);
+
+        $settings = $tenant->settings ?? [];
+        // The empty fields come in as null (ConvertEmptyStringsToNull) — they
+        // just leave the requisites.
+        $settings['requisites'] = array_filter(
+            array_map(fn (?string $value): string => trim((string) $value), $data),
+            fn (string $value): bool => $value !== '',
+        );
+
+        $tenant->update(['settings' => $settings]);
+
+        return redirect()->route('settings.edit')->with('success', __('Реквизиты сохранены.'));
+    }
+
+    /**
      * The tariff of the workspace (spec §10): the key of `config/tariffs.php`.
      * The payment is not made yet (the open question 14.5) — the owner
      * switches the tariff by hand, the limits come from the config.

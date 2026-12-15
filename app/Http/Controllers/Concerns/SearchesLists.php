@@ -44,4 +44,17 @@ trait SearchesLists
 
         return $builder->whereRaw("ilike({$column}, ?)", [$pattern]);
     }
+
+    /**
+     * The same condition joined with `or` (the global search combines the
+     * name and the phone).
+     */
+    protected function orApplySearch(Builder $builder, string $column, string $pattern): Builder
+    {
+        if ($builder->getConnection()->getDriverName() === 'pgsql') {
+            return $builder->orWhere($column, 'ilike', $pattern);
+        }
+
+        return $builder->orWhereRaw("ilike({$column}, ?)", [$pattern]);
+    }
 }

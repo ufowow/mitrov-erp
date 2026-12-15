@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
+use App\Http\Controllers\Concerns\SearchesLists;
 use App\Models\Client;
 use App\Models\Material;
 use App\Models\Order;
@@ -15,13 +16,14 @@ use Illuminate\Support\Facades\Auth;
 
 /**
  * Global search (MITROV §5): one line «orders, clients, products», the results
- * are grouped by the entity types. The group appears only with the matching
- * view right (spec §6.3) — the executor without stock.view does not see
- * materials at all, not an empty group.
+ * are grouped by the entity types. The match is partial and case-insensitive —
+ * the same engine as on the lists (stage 13). The group appears only with the
+ * matching view right (spec §6.3) — the executor without stock.view does not
+ * see materials at all, not an empty group.
  */
 class SearchController extends Controller
 {
-    use ResolvesWorkspace;
+    use ResolvesWorkspace, SearchesLists;
 
     public function __construct(protected TenantContext $context) {}
 
@@ -39,11 +41,11 @@ class SearchController extends Controller
     {
         $this->requireTenant();
 
-        $q = trim((string) $request->query('q', ''));
+        $q = $this->searchTerm($request);
 
         return view('search.index', [
             'q' => $q,
-            'groups' => $q === '' ? [] : $this->search($q),
+            'groups' => $q === null ? [] : $this->search($this->likePattern($q)),
         ]);
     }
 
@@ -52,9 +54,8 @@ class SearchController extends Controller
      *
      * @return array<int, array{title: string, items: array<int, array{href: string, primary: string, secondary: string}>}>
      */
-    private function search(string $q): array
+    private function search(string $like): array
     {
-        $like = '%'.str_replace(['%', '_', '\\'], ['\%', '\_', '\\\\'], $q).'%';
         $user = Auth::user();
         $groups = [];
 
@@ -88,9 +89,8 @@ class SearchController extends Controller
 
         return Order::query()
             ->with('status')
-            ->where(fn ($builder) => $builder
-                ->where('number', 'like', $like)
-                ->orWhereHas('client', fn ($client) => $client->where('name', 'like', $like)))
+            ->where(fn ($builder) => $this->applySearch($builder, 'number', $like)
+                ->orWhereHas('client', fn ($client) => $this->applySearch($client, 'name', $like)))
             ->when($scope === Permission::SCOPE_OWN, fn ($builder) => $builder->where('assignee_id', $user->id))
             ->orderByDesc('number')
             ->limit(5)
@@ -109,9 +109,8 @@ class SearchController extends Controller
     private function clients(string $like): array
     {
         return Client::query()
-            ->where(fn ($builder) => $builder
-                ->where('name', 'like', $like)
-                ->orWhere('phone', 'like', $like))
+            ->where(fn ($builder) => $this->applySearch($builder, 'name', $like)
+                ->orWhere(fn ($builder) => $this->applySearch($builder, 'phone', $like)))
             ->orderBy('name')
             ->limit(5)
             ->get()
@@ -129,7 +128,7 @@ class SearchController extends Controller
     private function products(string $like): array
     {
         return Product::query()
-            ->where('name', 'like', $like)
+            ->where(fn ($builder) => $this->applySearch($builder, 'name', $like))
             ->orderBy('name')
             ->limit(5)
             ->get()
@@ -147,7 +146,7 @@ class SearchController extends Controller
     private function materials(string $like): array
     {
         return Material::query()
-            ->where('name', 'like', $like)
+            ->where(fn ($builder) => $this->applySearch($builder, 'name', $like))
             ->orderBy('name')
             ->limit(5)
             ->get()

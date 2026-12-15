@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420">
+<rect width="1000" height="210" fill="#F4F5F7"/><rect y="210" width="1000" height="210" fill="#171717"/>
+<text x="35" y="36" font-family="Arial,sans-serif" font-size="14" fill="#777">СВЕТЛЫЙ ФОН</text>
+<text x="35" y="246" font-family="Arial,sans-serif" font-size="14" fill="#A3A3A3">ТЁМНЫЙ ФОН</text>
+<image href="mitrov-horizontal-light.svg" x="35" y="45" width="620" height="150"/>
+<image href="mitrov-horizontal-dark.svg" x="35" y="255" width="620" height="150"/>
+<image href="mitrov-mark.svg" x="760" y="47" width="130" height="114"/>
+<image href="mitrov-mark.svg" x="760" y="257" width="130" height="114"/>
+</svg>

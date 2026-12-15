@@ -89,6 +89,12 @@
 
                                 @if ($canEdit)
                                     <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                        {{-- Просмотр — тело шаблона без подстановки, в новой вкладке --}}
+                                        <a href="{{ route('documents.templates.preview', $template) }}" target="_blank"
+                                           class="{{ $linkButtonClass }}">
+                                            {{ __('Просмотр') }}
+                                        </a>
+
                                         <a href="{{ $editing?->id === $template->id ? route('documents.templates.index') : route('documents.templates.index', ['edit' => $template->id]) }}"
                                            class="{{ $linkButtonClass }}">
                                             {{ $editing?->id === $template->id ? __('Закрыть') : __('Изменить') }}

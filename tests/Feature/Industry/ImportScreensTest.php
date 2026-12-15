@@ -49,6 +49,46 @@ class ImportScreensTest extends TestCase
         $this->actAsMember($editor, $tenant)->get('/stock')->assertOk()->assertSee('Импорт номенклатуры');
     }
 
+    public function test_import_template_downloads_with_headers_and_is_readable_back(): void
+    {
+        // Фидбек п. 7: скачиваемый шаблон импорта — заполнил и загрузил обратно.
+        [$owner, $tenant] = $this->createWorkspace();
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/stock')
+            ->assertOk()
+            ->assertSee(route('materials.import.template'), false);
+
+        // Скачивание: XLSX с заголовками колонок импорта.
+        $response = $this->actAsMember($owner, $tenant)->get('/materials/import/template');
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+
+        // Шаблон читается тем же ридером, что и импорт: первая строка — заголовок.
+        $file = UploadedFile::fake()->createWithContent(
+            'шаблон-импорта-материалов.xlsx',
+            $response->streamedContent(),
+        );
+        $rows = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getPathname())
+            ->getActiveSheet()
+            ->toArray(null, true, true, false);
+
+        $this->assertSame('Наименование', $rows[0][0]);
+        $this->assertSame('Минимальный остаток', $rows[0][4]);
+        $this->assertCount(1, $rows);
+    }
+
+    public function test_import_template_requires_stock_edit(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $executor = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
+
+        $this->actAsMember($executor, $tenant)
+            ->get('/materials/import/template')
+            ->assertForbidden();
+    }
+
     public function test_csv_upload_shows_the_created_count_and_the_row_errors(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

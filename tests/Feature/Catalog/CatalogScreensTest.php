@@ -39,7 +39,8 @@ class CatalogScreensTest extends TestCase
             ->assertSee('Клиенты')
             ->assertSee('Иван Петров')
             ->assertSee('Добавить')
-            ->assertSee(route('clients.index', ['edit' => $client->id]));
+            // Правка клиента — из карточки (?edit собирается на клиенте).
+            ->assertSee('/clients?edit=', false);
 
         $this->actAsMember($owner, $tenant)
             ->get('/stock')
@@ -149,6 +150,55 @@ class CatalogScreensTest extends TestCase
             ->assertOk()
             ->assertSee('Иван Петров')
             ->assertSee('создан');
+    }
+
+    public function test_client_row_opens_the_view_modal(): void
+    {
+        // Фидбек п. 8: клик по строке клиента — просмотр в модалке с заметкой;
+        // «Изменить» и «Удалить» — внутри модалки (route с плейсхолдером :id,
+        // конкретный id подставляется на клиенте), кнопок в строках нет.
+        [$owner, $tenant] = $this->createWorkspace();
+        $client = Client::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Иван Петров',
+            'phone' => '+7 900 123-45-67',
+            'note' => 'Позвонить перед отгрузкой',
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/clients')
+            ->assertOk()
+            // Строка кликабельна, модалка слушает событие.
+            ->assertSee("open-client-card', {$client->id}", false)
+            ->assertSee('x-on:open-client-card.window', false)
+            // Данные клиента едут в модалку со страницы, заметка тоже
+            // (кириллица в payload экранирована @js — проверяем поле note).
+            ->assertSee('+7 900 123-45-67', false)
+            ->assertSee('note', false)
+            // Кнопка «Изменить» в модалке ведёт на страницу правки (?edit собирается на клиенте).
+            ->assertSee("/clients?edit=' + current.id", false)
+            // Удаление — тоже в модалке, форма DELETE с плейсхолдером вместо id.
+            ->assertSee(route('clients.destroy', ':id'), false)
+            // В строках списка кнопок нет: конкретный URL удаления не встречается.
+            ->assertDontSee(route('clients.destroy', $client), false);
+    }
+
+    public function test_stock_forms_use_half_unit_steps_for_price_and_quantities(): void
+    {
+        // Фидбек пп. 1–2: количества с шагом 0,5; цены — до копеек (округление цены убрано);
+        // доли (мин. остаток, партия) остаются мелкими.
+        [$owner, $tenant] = $this->createWorkspace();
+        Material::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Труба 40×40', 'unit' => 'м']);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/stock')
+            ->assertOk()
+            ->assertSee('id="receive-qty" name="qty" type="number" step="0.5"', false)
+            ->assertSee('id="receive-price" type="number" min="0" step="0.01"', false)
+            ->assertSee('id="material-price" type="number" min="0" step="0.01"', false)
+            // Доли: минимальный остаток и размер партии.
+            ->assertSee('name="min_stock_qty" type="number" min="0" step="0.001"', false)
+            ->assertSee('name="lot_size" type="number" min="0" step="0.001"', false);
     }
 
     public function test_material_is_created_from_html_form(): void

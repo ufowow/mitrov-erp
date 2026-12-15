@@ -10,6 +10,7 @@ use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Reader\Exception as ReaderException;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
 
 /**
  * Nomenclature import from Excel/CSV (spec §9, criterion 11.2). The first
@@ -63,6 +64,32 @@ class ImportService
         });
 
         return ['created' => $created, 'errors' => $errors];
+    }
+
+    /**
+     * Downloadable import template (feedback item 7): one row with the headers
+     * of the import columns. XLSX — the same reader opens it back (roundtrip
+     * IOFactory::load ⇄ Writer\Xlsx).
+     *
+     * @return string Raw XLSX bytes
+     */
+    public function template(): string
+    {
+        $headers = ['Наименование', 'Единица', 'Цена за единицу, ₽', 'Остаток', 'Минимальный остаток'];
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([$headers], null, 'A1');
+        $sheet->getColumnDimension('A')->setAutoSize(true);
+
+        $stream = fopen('php://temp', 'r+');
+        (new XlsxWriter($spreadsheet))->save($stream);
+        rewind($stream);
+        $content = stream_get_contents($stream);
+        fclose($stream);
+        $this->disconnect($spreadsheet);
+
+        return $content;
     }
 
     /**

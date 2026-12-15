@@ -40,6 +40,7 @@ class DocumentTemplate extends Model
         'type',
         'name',
         'body',
+        'description',
         'is_default',
     ];
 

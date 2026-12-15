@@ -55,7 +55,10 @@ class DocumentScreensTest extends TestCase
             ->assertSee(route('documents.send', $document->id), false)
             ->assertSee(route('documents.destroy', $document->id), false)
             ->assertSee(route('documents.templates.index'))
-            ->assertSee('не отправлен');
+            ->assertSee('не отправлен')
+            // Кнопки строки не переносятся на новую строку (фидбек п. 12).
+            ->assertSee('whitespace-nowrap', false)
+            ->assertDontSee('flex flex-wrap items-center justify-end', false);
     }
 
     public function test_the_order_filter_shows_the_badge_and_restricts_the_list(): void

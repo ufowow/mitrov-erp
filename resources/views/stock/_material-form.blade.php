@@ -46,6 +46,7 @@
 
             <div>
                 <x-input-label for="material-price" :value="__('Цена закупки, ₽')" />
+                {{-- Цена без шага 0,5 — до копеек (фидбек: округление цены убрано) --}}
                 <x-text-input id="material-price" type="number" min="0" step="0.01"
                               x-model.number="rub" class="block mt-1 w-full" />
                 {{-- в БД цена хранится копейками --}}

@@ -23,9 +23,10 @@ class CatalogMigrationTest extends TestCase
         // Back to the v0.1 schema and fill it with the dev-like data. The five
         // migrations after the catalog one (the plan of the orders, the facts,
         // the price journal, the unit costs) are rolled back with it, plus the
-        // three of the stage 7 (custom field defs, assets, orders.asset_id)
-        // and the statuses backfill for the legacy tenants.
-        Artisan::call('migrate:rollback', ['--step' => 10]);
+        // three of the stage 7 (custom field defs, assets, orders.asset_id),
+        // the statuses backfill for the legacy tenants and the description
+        // of the document templates (stage 9.5).
+        Artisan::call('migrate:rollback', ['--step' => 11]);
 
         $tenantA = (int) DB::table('tenants')->insertGetId([
             'name' => 'Мастерская А',

@@ -26,7 +26,7 @@
             <!-- Верхняя панель (MITROV §5): глобальный поиск и меню пользователя, от 900 px -->
             <div class="hidden bs:block sticky top-0 z-30 bg-surface-card border-b border-line"
                  :class="nav ? 'bs:ps-16' : 'bs:ps-64'">
-                <div class="flex items-center gap-4 h-14 px-6">
+                <div class="flex items-center gap-4 h-16 px-6">
                     <x-global-search class="w-full max-w-md" />
                     <div class="ms-auto flex items-center">
                         <x-user-menu />

@@ -64,6 +64,8 @@
                         x-on:product-destroyed.window="removeRow($event.detail.id)">
                         @foreach ($items as $item)
                             <li data-product-row="{{ $item['id'] }}"
+                                tabindex="0" role="button"
+                                @keydown.enter.prevent="$dispatch('open-product-card', { id: {{ $item['id'] }} })"
                                 @click="$dispatch('open-product-card', { id: {{ $item['id'] }} })"
                                 class="flex cursor-pointer flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between hover:bg-surface-hover/50 transition ease-in-out duration-150">
                                 <div class="flex min-w-0 items-center gap-3">

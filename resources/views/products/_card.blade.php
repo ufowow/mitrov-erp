@@ -115,7 +115,7 @@
 
                     {{-- Действия — только с правом products.edit (пришло в can_edit) --}}
                     <div class="mt-6 flex flex-wrap items-center gap-3" x-show="product.can_edit">
-                        <button type="button" x-on:click="openEditor()"
+                        <button type="button" x-on:click="openEditor()" :disabled="busy"
                                 class="inline-flex items-center px-4 py-2 bg-surface-card border border-line rounded-lg font-semibold text-sm text-ink shadow-sm hover:bg-surface-hover focus:outline-none focus:ring-2 focus:ring-brand-orange/40 transition ease-in-out duration-150">
                             {{ __('Изменить') }}
                         </button>

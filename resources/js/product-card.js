@@ -163,7 +163,13 @@ export default function productCard(config) {
             for (const [key, messages] of Object.entries(errors)) {
                 const slot = form.querySelector('[data-error-for="' + key + '"]')
                     ?? form.querySelector('[data-error-for="' + key.split('.')[0] + '"]');
-                if (slot) slot.innerHTML = messages.map((m) => '<p class="text-sm text-status-danger">' + m + '</p>').join('');
+                if (! slot) continue;
+                slot.replaceChildren(...messages.map((m) => {
+                    const p = document.createElement('p');
+                    p.className = 'text-sm text-status-danger';
+                    p.textContent = m;
+                    return p;
+                }));
             }
         },
 
@@ -172,7 +178,7 @@ export default function productCard(config) {
         async destroy(id) {
             id = id ?? this.product?.id;
             if (id == null) return;
-            const name = this.product?.id === id ? (this.product?.name ?? '') : '';
+            const name = this.product?.id === id ? (this.product?.name ?? '') : (this.products.find((p) => p.id === id)?.name ?? '');
             if (! window.confirm((this.texts.confirmDelete ?? 'Удалить :name?').replace(':name', name))) return;
 
             this.busy = true;

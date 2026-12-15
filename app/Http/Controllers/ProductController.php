@@ -180,7 +180,6 @@ class ProductController extends Controller
             ])
             ->values()
             ->all();
-        $data['can_edit'] = (bool) $user?->can('products.edit');
 
         return response()->json(['data' => $data]);
     }
@@ -422,6 +421,8 @@ class ProductController extends Controller
         $calculation = $this->calculator->calculate($product);
 
         $data = [
+            // Право на редактирование нужно карточке на клиенте: она решает по нему, показывать ли «Изменить»/«Удалить».
+            'can_edit' => (bool) $user?->can('products.edit'),
             'id' => $product->id,
             'name' => $product->name,
             'description' => $product->description,

@@ -195,7 +195,7 @@ class ImportService
             return null;
         }
 
-        // Опциональные колонки закупочной единицы (этап 15): пустые — как раньше.
+        // Optional purchase-unit columns (stage 15): empty cells behave as before.
         $purchaseUnit = $this->cell($cells, self::COLUMN_PURCHASE_UNIT);
         $factor = $this->normalizedCell($cells, self::COLUMN_FACTOR_TO_BASE);
 
@@ -205,7 +205,7 @@ class ImportService
             return null;
         }
 
-        if ($factor !== '' && (! is_numeric($factor) || (float) $factor <= 0)) {
+        if ($factor !== '' && (! $this->isValidNumber($factor) || (float) $factor <= 0)) {
             $errors[] = ['row' => $row, 'message' => __('Сколько расходных единиц в одной закупочной — положительное число.')];
 
             return null;

@@ -19,6 +19,8 @@ class DocumentTemplate extends Model
 
     public const TYPE_ACT = 'act';
 
+    public const TYPE_PURCHASE_REQUEST = 'purchase_request';
+
     /**
      * Russian labels of the types for the screens (spec §7: a workshop of
      * metalworking gets an invoice and an act).
@@ -28,6 +30,7 @@ class DocumentTemplate extends Model
     public const TYPE_LABELS = [
         self::TYPE_INVOICE => 'Счёт',
         self::TYPE_ACT => 'Акт',
+        self::TYPE_PURCHASE_REQUEST => 'Заявка на закупку',
     ];
 
     /**

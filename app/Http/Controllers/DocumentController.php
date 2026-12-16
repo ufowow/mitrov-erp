@@ -328,7 +328,11 @@ class DocumentController extends Controller
     protected function validateTemplate(Request $request): array
     {
         $data = $request->validate([
-            'type' => ['required', Rule::in([DocumentTemplate::TYPE_INVOICE, DocumentTemplate::TYPE_ACT])],
+            'type' => ['required', 'in:'.implode(',', [
+                DocumentTemplate::TYPE_INVOICE,
+                DocumentTemplate::TYPE_ACT,
+                DocumentTemplate::TYPE_PURCHASE_REQUEST,
+            ])],
             'name' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:50000'],
             'description' => ['nullable', 'string', 'max:500'],

@@ -23,6 +23,7 @@ class Document extends Model
     public const NUMBER_PREFIXES = [
         DocumentTemplate::TYPE_INVOICE => 'СЧ',
         DocumentTemplate::TYPE_ACT => 'АКТ',
+        DocumentTemplate::TYPE_PURCHASE_REQUEST => 'ЗАК',
     ];
 
     /**

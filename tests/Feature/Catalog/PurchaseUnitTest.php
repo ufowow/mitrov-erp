@@ -105,4 +105,43 @@ class PurchaseUnitTest extends TestCase
             ->assertSee('Сколько расходных единиц в одной закупочной')
             ->assertSee('1 т ≈ 434,782 м');
     }
+
+    public function test_update_clears_the_pair_and_rejects_the_factor_without_it(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+
+        $material = Material::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Труба 60×60×4',
+            'unit' => 'м',
+            'price' => 250,
+            'purchase_unit' => 'т',
+            'factor_to_base' => 400,
+        ]);
+
+        // Очистка закупочной в редактировании сбрасывает пару в null/null.
+        $this->actAsMember($owner, $tenant)
+            ->patch("/materials/{$material->id}", [
+                'name' => 'Труба 60×60×4',
+                'unit' => 'м',
+                'price' => 250,
+                'purchase_unit' => '',
+                'factor_to_base' => '',
+            ])
+            ->assertRedirect();
+
+        $fresh = $material->fresh();
+        $this->assertNull($fresh->purchase_unit);
+        $this->assertNull($fresh->factor_to_base);
+
+        // Число без закупочной при обновлении — ошибка валидации на factor_to_base.
+        $this->actAsMember($owner, $tenant)
+            ->patch("/materials/{$material->id}", [
+                'name' => 'Труба 60×60×4',
+                'unit' => 'м',
+                'price' => 250,
+                'factor_to_base' => '500',
+            ])
+            ->assertSessionHasErrors('factor_to_base');
+    }
 }

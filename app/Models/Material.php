@@ -23,6 +23,8 @@ class Material extends Model
         'tenant_id',
         'name',
         'unit',
+        'purchase_unit',
+        'factor_to_base',
         'price',
         'stock_qty',
         'min_stock_qty',
@@ -38,6 +40,8 @@ class Material extends Model
     protected function casts(): array
     {
         return [
+            'purchase_unit' => 'string',
+            'factor_to_base' => 'decimal:6',
             'price' => 'integer',
             'stock_qty' => 'decimal:3',
             'min_stock_qty' => 'decimal:3',

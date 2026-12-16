@@ -27,4 +27,82 @@ class PurchaseUnitTest extends TestCase
         $this->assertSame('т', $fresh->purchase_unit);
         $this->assertEqualsWithDelta(434.782, (float) $fresh->factor_to_base, 0.000001);
     }
+
+    public function test_store_saves_purchase_unit_with_and_without_factor(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+
+        $this->actAsMember($owner, $tenant)
+            ->post('/materials', [
+                'name' => 'Труба 20×20×2',
+                'unit' => 'м',
+                'price' => 250,
+                'purchase_unit' => 'т',
+                'factor_to_base' => '434.782',
+            ])
+            ->assertRedirect();
+
+        $pipe = Material::query()->where('name', 'Труба 20×20×2')->firstOrFail();
+        $this->assertSame('т', $pipe->purchase_unit);
+        $this->assertEqualsWithDelta(434.782, (float) $pipe->factor_to_base, 0.000001);
+
+        // Закупочная без фактора — справочно, сохраняется.
+        $this->actAsMember($owner, $tenant)
+            ->post('/materials', [
+                'name' => 'Фанера',
+                'unit' => 'м²',
+                'price' => 900,
+                'purchase_unit' => 'лист',
+            ])
+            ->assertRedirect();
+
+        $ply = Material::query()->where('name', 'Фанера')->firstOrFail();
+        $this->assertSame('лист', $ply->purchase_unit);
+        $this->assertNull($ply->factor_to_base);
+    }
+
+    public function test_store_rejects_the_factor_without_the_purchase_unit(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+
+        $this->actAsMember($owner, $tenant)
+            ->post('/materials', [
+                'name' => 'Труба 40×40×3',
+                'unit' => 'м',
+                'price' => 250,
+                'factor_to_base' => '500',
+            ])
+            ->assertSessionHasErrors('factor_to_base');
+
+        $this->actAsMember($owner, $tenant)
+            ->post('/materials', [
+                'name' => 'Труба 40×40×3',
+                'unit' => 'м',
+                'price' => 250,
+                'purchase_unit' => 'т',
+                'factor_to_base' => '0',
+            ])
+            ->assertSessionHasErrors('factor_to_base');
+    }
+
+    public function test_screen_shows_the_labels_and_the_purchase_badge(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+
+        Material::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Труба 20×20×2',
+            'unit' => 'м',
+            'purchase_unit' => 'т',
+            'factor_to_base' => 434.782,
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/stock')
+            ->assertOk()
+            ->assertSee('Расходная единица')
+            ->assertSee('Закупочная единица')
+            ->assertSee('Сколько расходных единиц в одной закупочной')
+            ->assertSee('1 т ≈ 434,782 м');
+    }
 }

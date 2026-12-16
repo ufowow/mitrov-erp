@@ -156,6 +156,8 @@ class MaterialController extends Controller
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'unit' => ['required', 'string', 'max:255'],
+            'purchase_unit' => ['nullable', 'string', 'max:255'],
+            'factor_to_base' => ['nullable', 'numeric', 'gt:0', 'prohibited_if:purchase_unit,null'],
             'price' => ['required', 'integer', 'min:0'],
             'min_stock_qty' => ['nullable', 'numeric', 'min:0'],
             'lot_size' => ['nullable', 'numeric', 'min:0'],
@@ -165,11 +167,15 @@ class MaterialController extends Controller
             $rules['stock_qty'] = ['nullable', 'numeric', 'min:0'];
         }
 
-        $data = $request->validate($rules);
+        $data = $request->validate($rules, [
+            'factor_to_base.prohibited_if' => __('Укажите закупочную единицу — число задаётся вместе с ней.'),
+        ]);
 
         $attributes = [
             'name' => $data['name'],
             'unit' => $data['unit'],
+            'purchase_unit' => $data['purchase_unit'] ?? null,
+            'factor_to_base' => isset($data['factor_to_base']) ? (float) $data['factor_to_base'] : null,
             'price' => (int) $data['price'],
             'min_stock_qty' => (float) ($data['min_stock_qty'] ?? 0),
             'lot_size' => isset($data['lot_size']) ? (float) $data['lot_size'] : null,

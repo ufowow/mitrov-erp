@@ -216,6 +216,18 @@
                                             @if ((float) $material->min_stock_qty > 0)
                                                 · {{ __('минимум') }} {{ $qty($material->min_stock_qty) }} {{ $material->unit }}
                                             @endif
+                                            @if ($material->hasPurchaseUnit())
+                                                · {{ __('закупка') }}:
+                                                @if ($material->canConvert())
+                                                    {{ __('1 :p ≈ :n :u', [
+                                                        'p' => $material->purchase_unit,
+                                                        'n' => rtrim(rtrim(number_format((float) $material->factor_to_base, 6, ',', ' '), '0'), ','),
+                                                        'u' => $material->unit,
+                                                    ]) }}
+                                                @else
+                                                    {{ $material->purchase_unit }}
+                                                @endif
+                                            @endif
                                         </div>
                                     </div>
 

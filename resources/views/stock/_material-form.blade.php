@@ -6,6 +6,8 @@
     // Цена вводится в рублях и уходит в форму копейками (деньги хранятся в копейках, спека §4).
     $priceRub = old('price') !== null ? ((int) old('price')) / 100 : (($material?->price ?? 0) / 100);
     $qty = fn ($value) => rtrim(rtrim(number_format((float) $value, 3, ',', ' '), '0'), ',');
+    // Закупочная единица опциональна: число имеет смысл только вместе с ней
+    // (валидация на бэкенде — prohibited_if:purchase_unit,null).
 @endphp
 
 <div class="border border-line rounded-lg p-4">
@@ -38,10 +40,25 @@
             </div>
 
             <div>
-                <x-input-label for="material-unit" :value="__('Единица')" />
+                <x-input-label for="material-unit" :value="__('Расходная единица')" />
                 <x-text-input id="material-unit" name="unit" class="block mt-1 w-full"
                               :value="old('unit', $material?->unit)" required autocomplete="off" placeholder="шт, м, кг" />
                 <x-input-error :messages="$errors->get('unit')" class="mt-2" />
+            </div>
+
+            <div>
+                <x-input-label for="material-purchase-unit" :value="__('Закупочная единица')" />
+                <x-text-input id="material-purchase-unit" name="purchase_unit" class="block mt-1 w-full"
+                              :value="old('purchase_unit', $material?->purchase_unit)" autocomplete="off" placeholder="т, лист" />
+                <x-input-error :messages="$errors->get('purchase_unit')" class="mt-2" />
+            </div>
+
+            <div>
+                <x-input-label for="material-factor" :value="__('Сколько расходных единиц в одной закупочной')" />
+                <x-text-input id="material-factor" name="factor_to_base" type="number" min="0" step="0.000001"
+                              class="block mt-1 w-full"
+                              :value="old('factor_to_base', $material?->factor_to_base === null ? '' : (float) $material->factor_to_base)" />
+                <x-input-error :messages="$errors->get('factor_to_base')" class="mt-2" />
             </div>
 
             <div>

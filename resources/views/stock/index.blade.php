@@ -66,7 +66,7 @@
                                   this.baseUnit = o.dataset.baseUnit || '';
                                   this.factor = parseFloat(o.dataset.factor || '0');
                                   // Смена материала сбрасывает единицу: у другого материала закупочной может не быть.
-                                  this.unitIn = this.convertible ? @js(old('input_unit', 'base')) : 'base';
+                                  this.unitIn = 'base';
                               },
                               get convertible() { return this.purchaseUnit !== '' && this.factor > 0 },
                               get hint() {
@@ -123,6 +123,9 @@
                             </div>
                             <p class="mt-1 text-xs text-ink-secondary" x-show="unitIn === 'purchase'" x-text="hint"></p>
                         </div>
+
+                        {{-- Ошибка вне блока переключателя: видна и когда материал без конвертации и блок скрыт --}}
+                        <x-input-error :messages="$errors->get('input_unit')" class="mt-2" />
 
                         @if ($canSeeCost)
                             {{-- Цена за единицу приходит копейками, как и везде (спека §4, §5 правило 9);

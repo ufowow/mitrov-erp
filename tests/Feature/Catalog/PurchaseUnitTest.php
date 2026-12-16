@@ -144,4 +144,58 @@ class PurchaseUnitTest extends TestCase
             ])
             ->assertSessionHasErrors('factor_to_base');
     }
+
+    public function test_receive_in_purchase_units_converts_to_base(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+
+        $material = Material::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Труба 20×20×2',
+            'unit' => 'м',
+            'price' => 100,
+            'stock_qty' => 0,
+            'purchase_unit' => 'т',
+            'factor_to_base' => 434.782,
+        ]);
+
+        // 2 т × 434,782 = 869,564 м; 500 ₽ за т = 50 000 коп. / 434,782 = 115 коп. за м.
+        $response = $this->actAsMember($owner, $tenant)
+            ->post('/stock/receive', [
+                'material_id' => $material->id,
+                'qty' => '2',
+                'input_unit' => 'purchase',
+                'unit_price' => 50000,
+                'update_price' => '1',
+            ]);
+
+        $response->assertRedirect();
+        $this->assertEqualsWithDelta(869.564, (float) $material->fresh()->stock_qty, 0.001);
+        $this->assertSame(115, $material->fresh()->price);
+
+        $movement = $material->movements()->firstOrFail();
+        $this->assertEqualsWithDelta(869.564, (float) $movement->qty, 0.001);
+        $this->assertSame(115, (int) $movement->unit_cost);
+    }
+
+    public function test_receive_in_purchase_units_without_conversion_is_rejected(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+
+        $material = Material::factory()->create([
+            'tenant_id' => $tenant->id,
+            'unit' => 'м²',
+            // Закупочная без фактора: конвертации нет.
+            'purchase_unit' => 'лист',
+            'factor_to_base' => null,
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->post('/stock/receive', [
+                'material_id' => $material->id,
+                'qty' => '1',
+                'input_unit' => 'purchase',
+            ])
+            ->assertSessionHasErrors('input_unit');
+    }
 }

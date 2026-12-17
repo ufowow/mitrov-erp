@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Purchase;
 
+use App\Models\Material;
+use App\Models\Product;
+use App\Services\OrderService;
 use App\Services\PurchaseNeedService;
 use App\Support\PurchaseNeedRow;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,7 +25,7 @@ class PurchaseNeedServiceTest extends TestCase
     {
         [$user, $tenant] = $this->createWorkspace();
 
-        $material = \App\Models\Material::factory()->create([
+        $material = Material::factory()->create([
             'tenant_id' => $tenant->id,
             'name' => 'Труба 40×40',
             'unit' => 'м',
@@ -38,7 +41,7 @@ class PurchaseNeedServiceTest extends TestCase
     {
         [$user, $tenant, $material] = $this->convertingMaterial();
 
-        $product = \App\Models\Product::factory()->create(['tenant_id' => $tenant->id]);
+        $product = Product::factory()->create(['tenant_id' => $tenant->id]);
         $this->addMaterialLine($product, $material->id, 4);
         $this->addMaterialLine($product, $material->id, 1, 1); // вторая строка того же материала
 
@@ -62,7 +65,7 @@ class PurchaseNeedServiceTest extends TestCase
 
         $material->update(['stock_qty' => 100]);
 
-        $product = \App\Models\Product::factory()->create(['tenant_id' => $tenant->id]);
+        $product = Product::factory()->create(['tenant_id' => $tenant->id]);
         $this->addMaterialLine($product, $material->id, 4);
 
         $order = $this->createOrder($user, $tenant, [['product_id' => $product->id, 'qty' => 2]]);
@@ -77,14 +80,14 @@ class PurchaseNeedServiceTest extends TestCase
     {
         [$user, $tenant] = $this->createWorkspace();
 
-        $material = \App\Models\Material::factory()->create([
+        $material = Material::factory()->create([
             'tenant_id' => $tenant->id,
             'name' => 'Клей',
             'unit' => 'л',
             'stock_qty' => 1,
         ]);
 
-        $product = \App\Models\Product::factory()->create(['tenant_id' => $tenant->id]);
+        $product = Product::factory()->create(['tenant_id' => $tenant->id]);
         $this->addMaterialLine($product, $material->id, 5);
 
         $order = $this->createOrder($user, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
@@ -105,7 +108,7 @@ class PurchaseNeedServiceTest extends TestCase
         // POST /orders требует минимум одну позицию — заказ без состава создаётся сервисом.
         // (Ключ items обязателен по контракту OrderService::create — передаём пустой список.)
         $this->setTenantContext($user, $tenant);
-        $order = app(\App\Services\OrderService::class)->create($tenant, $user, ['items' => []]);
+        $order = app(OrderService::class)->create($tenant, $user, ['items' => []]);
 
         $this->assertTrue(app(PurchaseNeedService::class)->forOrder($order)->isEmpty());
     }

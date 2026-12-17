@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -96,6 +97,35 @@ class DocumentController extends Controller
 
         return redirect()->route('orders.show', $order)
             ->with('success', __('Документ :number создан.', ['number' => $document->number]));
+    }
+
+    /**
+     * Заявка на закупку заказа (этап 16): дефолтный шаблон типа
+     * purchase_request, одна кнопка без выбора формы. Нет шаблона —
+     * ошибка валидации на карточке заказа.
+     */
+    public function storePurchaseRequest(Request $request, Order $order): JsonResponse|RedirectResponse
+    {
+        $this->requireTenant();
+
+        $template = $this->templates->defaultFor($order->tenant, DocumentTemplate::TYPE_PURCHASE_REQUEST);
+
+        if ($template === null) {
+            // Редирект задан явно: без referer (например, в тестах) back()
+            // уводил бы с карточки заказа — а ошибка про неё.
+            throw ValidationException::withMessages([
+                'template_id' => __('В мастерской нет шаблона заявки на закупку.'),
+            ])->redirectTo(route('orders.show', $order));
+        }
+
+        $document = $this->documents->generate($order, $template, $request->user());
+
+        if ($request->wantsJson()) {
+            return response()->json(['data' => $this->present($document)], 201);
+        }
+
+        return redirect()->route('orders.show', $order)
+            ->with('success', __('Заявка на закупку :number создана.', ['number' => $document->number]));
     }
 
     /**

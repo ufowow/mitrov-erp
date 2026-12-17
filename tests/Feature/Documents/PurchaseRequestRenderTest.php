@@ -159,4 +159,22 @@ class PurchaseRequestRenderTest extends TestCase
             ->assertSee('версия 2')
             ->assertDontSee('ЗАК-000003');
     }
+
+    public function test_pdf_opens_inline_for_viewing_and_downloads_by_default(): void
+    {
+        Storage::fake('local');
+        [$user, $tenant, $order] = $this->orderWithNeed();
+        $document = $this->generatePurchase($user, $tenant, $order);
+
+        // Просмотр в браузере: файл inline, тем же самым, что на диске.
+        $view = $this->actAsMember($user, $tenant)->get("/documents/{$document->id}/pdf?view=1");
+        $view->assertOk();
+        $this->assertStringContainsString('inline', (string) $view->headers->get('Content-Disposition'));
+        $this->assertStringStartsWith('%PDF', $view->streamedContent());
+
+        // Без параметра — скачивание, как было.
+        $download = $this->actAsMember($user, $tenant)->get("/documents/{$document->id}/pdf");
+        $download->assertOk();
+        $this->assertStringContainsString('attachment', (string) $download->headers->get('Content-Disposition'));
+    }
 }

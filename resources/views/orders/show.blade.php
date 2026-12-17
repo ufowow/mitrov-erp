@@ -480,7 +480,7 @@
                                                 {{ __('Предпросмотр') }}
                                             </a>
 
-                                            <a href="{{ route('documents.pdf', $document) }}"
+                                            <a href="{{ route('documents.pdf', [$document, 'view' => 1]) }}" target="_blank"
                                                class="text-sm text-brand-orange hover:underline">
                                                 PDF
                                             </a>

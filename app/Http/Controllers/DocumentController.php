@@ -154,13 +154,19 @@ class DocumentController extends Controller
     }
 
     /**
-     * Download of the PDF from the local disk (spec §8.5, criterion 11.8).
+     * Download of the PDF from the local disk (spec §8.5, criterion 11.8);
+     * ?view=1 shows it in the browser instead (inline) — the purchase request
+     * opens this way from the order card (stage 16).
      */
     public function pdf(Request $request, Document $document): StreamedResponse
     {
         $this->requireTenant();
 
         abort_if($document->file_path === null, 404);
+
+        if ($request->boolean('view')) {
+            return Storage::disk('local')->response($document->file_path, $document->number.'.pdf');
+        }
 
         return Storage::disk('local')->download($document->file_path, $document->number.'.pdf');
     }

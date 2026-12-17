@@ -12,7 +12,8 @@ class DocumentTemplateService
      * Default templates created with every new workspace (DECISIONS: the
      * simplified forms of stage 5 — an invoice and an act) plus the purchase
      * request of stage 16. The body is plain HTML with {{...}} placeholders;
-     * the rows of the items table are put instead of {{items.rows}}.
+     * the rows of the items table are put instead of {{items.rows}}, the
+     * purchase request — its own {{purchase.*}} block (DocumentService).
      * «DejaVu Sans» is the dompdf font that contains Cyrillic glyphs.
      *
      * @return array<int, array{type: string, name: string, body: string}>
@@ -143,9 +144,10 @@ HTML,
 
     /**
      * Create the default templates for a new workspace (spec §11.1). Without
-     * an argument — the two metalworking templates; an industry preset passes
-     * its own `[type, name]` rows, the body of a known type is taken from the
-     * defaults (the layout is the same for all industries).
+     * an argument — the three default templates (invoice, act, purchase
+     * request); an industry preset passes its own `[type, name]` rows, the
+     * body of a known type is taken from the defaults (the layout is the same
+     * for all industries).
      *
      * @param  list<array{type: string, name: string, body?: string}>|null  $templates
      * @return list<DocumentTemplate>

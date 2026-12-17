@@ -41,10 +41,10 @@ class PresetTest extends TestCase
             $statuses->firstWhere('key', 'shipped')->triggers,
         );
 
-        // The two default templates: invoice + act (spec §11.1).
+        // The three default templates: invoice + act + purchase request (stage 16).
         $templates = $tenant->documentTemplates()->orderBy('type')->get();
-        $this->assertSame([DocumentTemplate::TYPE_ACT, DocumentTemplate::TYPE_INVOICE], $templates->pluck('type')->all());
-        $this->assertSame(['Акт выполненных работ', 'Счёт на оплату'], $templates->pluck('name')->all());
+        $this->assertSame([DocumentTemplate::TYPE_ACT, DocumentTemplate::TYPE_INVOICE, DocumentTemplate::TYPE_PURCHASE_REQUEST], $templates->pluck('type')->all());
+        $this->assertSame(['Акт выполненных работ', 'Счёт на оплату', 'Заявка на закупку'], $templates->pluck('name')->all());
 
         // The terminology of the industry (spec §4.4).
         $this->assertSame('Изделие', $tenant->term('product', 'Продукт'));
@@ -151,7 +151,7 @@ class PresetTest extends TestCase
             ['new', 'in_progress', 'ready', 'shipped'],
             $tenant->orderStatuses()->orderBy('position')->pluck('key')->all(),
         );
-        $this->assertSame(2, $tenant->documentTemplates()->count());
+        $this->assertSame(3, $tenant->documentTemplates()->count());
         $this->assertSame(1, $tenant->operations()->count());
 
         // …and nothing the presets add: no terminology, no fields, no samples.

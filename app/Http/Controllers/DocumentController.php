@@ -144,7 +144,9 @@ class DocumentController extends Controller
 
             abort_if($template === null, 404);
 
-            return response($this->documents->renderTemplate($template, $document->order))
+            // Свой номер заявки в превью (этап 16): без документа рендер
+            // посчитал бы следующий номер — не тот, что в сохранённом PDF.
+            return response($this->documents->renderTemplate($template, $document->order, $document))
                 ->header('Content-Type', 'text/html; charset=UTF-8');
         }
 

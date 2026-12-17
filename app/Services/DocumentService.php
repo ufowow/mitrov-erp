@@ -39,12 +39,12 @@ class DocumentService
      * those who generate documents see the prices, criterion 11.8). The
      * purchase request adds its own block (stage 16) — it has no prices.
      */
-    public function renderTemplate(DocumentTemplate $template, Order $order): string
+    public function renderTemplate(DocumentTemplate $template, Order $order, ?Document $document = null): string
     {
         $placeholders = $this->placeholders($order);
 
         if ($template->type === DocumentTemplate::TYPE_PURCHASE_REQUEST) {
-            $placeholders += $this->purchasePlaceholders($order);
+            $placeholders += $this->purchasePlaceholders($order, $document);
         }
 
         return strtr($template->body, $placeholders);
@@ -215,20 +215,28 @@ class DocumentService
     }
 
     /**
-     * The placeholders of the purchase request (stage 16). The number and the
-     * version are computed before the document row exists — generate() renders
-     * first, so the current version is not in the count.
+     * The placeholders of the purchase request (stage 16). Without the
+     * document — the render before the row exists (generate()): the next
+     * number and the version that is not yet in the count. With the document
+     * — its own stored number and its position among the requests of the
+     * order: the preview must show the same values as the saved PDF.
      *
      * @return array<string, string>
      */
-    protected function purchasePlaceholders(Order $order): array
+    protected function purchasePlaceholders(Order $order, ?Document $document = null): array
     {
-        $version = $order->documents()
-            ->where('type', DocumentTemplate::TYPE_PURCHASE_REQUEST)
-            ->count() + 1;
+        $requests = $order->documents()->where('type', DocumentTemplate::TYPE_PURCHASE_REQUEST);
+
+        if ($document !== null) {
+            $number = $document->number;
+            $version = $requests->orderBy('id')->pluck('id')->search($document->id) + 1;
+        } else {
+            $number = $this->nextNumber($order->tenant, DocumentTemplate::TYPE_PURCHASE_REQUEST);
+            $version = $requests->count() + 1;
+        }
 
         return [
-            '{{purchase.number}}' => $this->nextNumber($order->tenant, DocumentTemplate::TYPE_PURCHASE_REQUEST),
+            '{{purchase.number}}' => $number,
             '{{purchase.version}}' => (string) $version,
             '{{purchase.rows}}' => $this->purchaseRows($this->needs->forOrder($order)),
             '{{purchase.qr}}' => $this->qrImg((string) route('orders.show', $order)),

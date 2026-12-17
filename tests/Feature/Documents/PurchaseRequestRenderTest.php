@@ -141,4 +141,22 @@ class PurchaseRequestRenderTest extends TestCase
 
         $this->assertStringNotContainsString('{{', $html);
     }
+
+    public function test_preview_of_an_existing_request_shows_its_own_number(): void
+    {
+        Storage::fake('local');
+        [$user, $tenant, $order] = $this->orderWithNeed();
+
+        $this->generatePurchase($user, $tenant, $order);
+        $second = $this->generatePurchase($user, $tenant, $order);
+
+        // HTML-превью (GET /documents/{id}) — свой номер и позиция среди
+        // заявок заказа, а не следующий номер: превью и PDF совпадают.
+        $this->actAsMember($user, $tenant)
+            ->get("/documents/{$second->id}")
+            ->assertOk()
+            ->assertSee('ЗАК-000002')
+            ->assertSee('версия 2')
+            ->assertDontSee('ЗАК-000003');
+    }
 }

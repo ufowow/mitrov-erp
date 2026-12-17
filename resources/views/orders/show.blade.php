@@ -403,7 +403,12 @@
                                             {{ __('Скачать') }}
                                         </a>
 
-                                        {{-- Кнопка чата появится в задаче Telegram (этап 16) --}}
+                                        @if ($canSendDocuments && $purchaseChatConfigured && $purchaseDocuments->last()->is($document))
+                                            <form method="POST" action="{{ route('documents.send_telegram', $document) }}">
+                                                @csrf
+                                                <x-secondary-button type="submit">{{ __('Отправить в чат') }}</x-secondary-button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </li>
                             @endforeach

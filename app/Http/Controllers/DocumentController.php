@@ -9,6 +9,8 @@ use App\Models\Order;
 use App\Models\Permission;
 use App\Services\DocumentService;
 use App\Services\DocumentTemplateService;
+use App\Services\Telegram\PurchaseRequestSender;
+use App\Services\Telegram\TelegramTransportException;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,6 +39,7 @@ class DocumentController extends Controller
         protected TenantContext $context,
         protected DocumentService $documents,
         protected DocumentTemplateService $templates,
+        protected PurchaseRequestSender $purchaseRequests,
     ) {}
 
     /**
@@ -176,6 +179,44 @@ class DocumentController extends Controller
 
         return redirect()->route('documents.index')
             ->with('success', __('Документ :number отправлен клиенту.', ['number' => $document->number]));
+    }
+
+    /**
+     * Отправка файла заявки в общий чат мастерской (этап 16): только
+     * purchase_request, чат из настроек, отметка «отправлен» после успеха.
+     */
+    public function sendTelegram(Request $request, Document $document): JsonResponse|RedirectResponse
+    {
+        $this->requireTenant();
+
+        abort_unless(
+            $document->type === DocumentTemplate::TYPE_PURCHASE_REQUEST,
+            422,
+            __('В чат отправляют только заявки на закупку.'),
+        );
+
+        try {
+            $document = $this->purchaseRequests->send($document, $request->user());
+        } catch (ValidationException|TelegramTransportException $exception) {
+            // Нет чата — ошибка валидации; Telegram не принял — его текст.
+            // Оба случая: ничего не отправлено, «отправлен» не ставится.
+            $errors = $exception instanceof ValidationException
+                ? $exception->errors()
+                : ['telegram_chat_id' => $exception->getMessage()];
+
+            if ($request->wantsJson()) {
+                throw $exception;
+            }
+
+            return redirect()->route('orders.show', $document->order)->withErrors($errors);
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['data' => $this->present($document)]);
+        }
+
+        return redirect()->route('orders.show', $document->order)
+            ->with('success', __('Заявка :number отправлена в чат.', ['number' => $document->number]));
     }
 
     /**

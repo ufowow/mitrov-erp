@@ -42,8 +42,43 @@ class HttpTelegramTransport implements TelegramTransport
         );
     }
 
+    public function sendDocument(string $chatId, string $filename, string $content, string $caption): void
+    {
+        $token = (string) config('services.telegram.bot_token');
+
+        if ($token === '') {
+            throw new TelegramTransportException(
+                'TELEGRAM_BOT_TOKEN is not configured.',
+                statusCode: 0,
+            );
+        }
+
+        $response = Http::attach('document', $content, $filename)
+            ->post($this->documentUrl($token), [
+                'chat_id' => $chatId,
+                'caption' => $caption,
+            ]);
+
+        $status = $response->status();
+
+        if ($status === 200 && (bool) ($response->json('ok') ?? false)) {
+            return;
+        }
+
+        throw new TelegramTransportException(
+            (string) ($response->json('description') ?? "Telegram API error, HTTP {$status}."),
+            statusCode: $status,
+            retryAfter: $status === 429 ? $response->json('parameters.retry_after') : null,
+        );
+    }
+
     protected function url(string $token): string
     {
         return 'https://api.telegram.org/bot'.$token.'/sendMessage';
+    }
+
+    protected function documentUrl(string $token): string
+    {
+        return 'https://api.telegram.org/bot'.$token.'/sendDocument';
     }
 }

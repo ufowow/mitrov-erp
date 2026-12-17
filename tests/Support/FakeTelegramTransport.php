@@ -17,6 +17,12 @@ class FakeTelegramTransport implements TelegramTransport
     /** The error of the next send (null — the send succeeds). */
     public ?TelegramTransportException $nextError = null;
 
+    /** @var list<array{chat_id: string, filename: string, content: string, caption: string}> */
+    public array $documents = [];
+
+    /** The error of the next sendDocument (null — the send succeeds). */
+    public ?TelegramTransportException $nextDocumentError = null;
+
     public function send(string $chatId, string $html): void
     {
         if ($this->nextError !== null) {
@@ -27,6 +33,23 @@ class FakeTelegramTransport implements TelegramTransport
         }
 
         $this->sent[] = ['chat_id' => $chatId, 'html' => $html];
+    }
+
+    public function sendDocument(string $chatId, string $filename, string $content, string $caption): void
+    {
+        if ($this->nextDocumentError !== null) {
+            $error = $this->nextDocumentError;
+            $this->nextDocumentError = null;
+
+            throw $error;
+        }
+
+        $this->documents[] = [
+            'chat_id' => $chatId,
+            'filename' => $filename,
+            'content' => $content,
+            'caption' => $caption,
+        ];
     }
 
     /** @return list<string> the texts sent to the chat */

@@ -133,6 +133,33 @@ class SettingsController extends Controller
     }
 
     /**
+     * Chat ID общего чата мастерской (этап 16): куда уходит заявка на
+     * закупку по кнопке «Отправить в чат». Пустое поле снимает настройку.
+     */
+    public function updateTelegramChat(Request $request): RedirectResponse
+    {
+        $tenant = $this->requireTenant();
+
+        $data = $request->validate([
+            'telegram_chat_id' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $settings = $tenant->settings ?? [];
+
+        $chatId = trim((string) ($data['telegram_chat_id'] ?? ''));
+
+        if ($chatId !== '') {
+            $settings['telegram.chat_id'] = $chatId;
+        } else {
+            unset($settings['telegram.chat_id']);
+        }
+
+        $tenant->update(['settings' => $settings]);
+
+        return redirect()->route('settings.edit')->with('success', __('Чат закупок сохранён.'));
+    }
+
+    /**
      * The tariff of the workspace (spec §10): the key of `config/tariffs.php`.
      * The payment is not made yet (the open question 14.5) — the owner
      * switches the tariff by hand, the limits come from the config.

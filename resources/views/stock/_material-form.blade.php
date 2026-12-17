@@ -62,7 +62,9 @@
             </div>
 
             <div>
-                <x-input-label for="material-price" :value="__('Цена закупки, ₽')" />
+                {{-- Цена справочника — за расходную единицу (этап 15): без
+                     указания базиса её путают с ценой закупочной единицы. --}}
+                <x-input-label for="material-price" :value="__('Цена закупки, ₽ за расходную единицу')" />
                 {{-- Цена без шага 0,5 — до копеек (фидбек: округление цены убрано) --}}
                 <x-text-input id="material-price" type="number" min="0" step="0.01"
                               x-model.number="rub" class="block mt-1 w-full" />

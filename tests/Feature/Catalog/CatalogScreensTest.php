@@ -65,6 +65,28 @@ class CatalogScreensTest extends TestCase
             ->assertDontSee(route('products.index', ['edit' => $product->id]), false);
     }
 
+    public function test_price_labels_name_the_unit_basis(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        Material::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Труба 40×40',
+            'unit' => 'м',
+            'purchase_unit' => 'т',
+            'factor_to_base' => 434.782,
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/stock')
+            ->assertOk()
+            // Цена справочника — всегда за расходную единицу (этап 15).
+            ->assertSee('Цена закупки, ₽ за расходную единицу')
+            // Цена прихода: базис следует единице ввода (расходные/закупочные).
+            ->assertSee('Цена за единицу, ₽')
+            ->assertSee("'Цена за ' + purchaseUnit + ', ₽'", false)
+            ->assertSee("'Цена за ' + (baseUnit || 'единицу') + ', ₽'", false);
+    }
+
     public function test_product_card_opens_for_create_and_edit(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

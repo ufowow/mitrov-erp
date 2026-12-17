@@ -19,7 +19,7 @@ class DocumentTemplatesTest extends TestCase
 {
     use CreatesOrders, CreatesWorkspace, RefreshDatabase;
 
-    public function test_the_workspace_creation_creates_the_two_default_templates(): void
+    public function test_the_workspace_creation_creates_the_three_default_templates(): void
     {
         $user = User::factory()->create();
 
@@ -32,20 +32,27 @@ class DocumentTemplatesTest extends TestCase
         $templates = $tenant->documentTemplates()->orderBy('type')->get();
 
         $this->assertSame(
-            [DocumentTemplate::TYPE_ACT, DocumentTemplate::TYPE_INVOICE],
+            [DocumentTemplate::TYPE_ACT, DocumentTemplate::TYPE_INVOICE, DocumentTemplate::TYPE_PURCHASE_REQUEST],
             $templates->pluck('type')->all(),
         );
         $this->assertSame(
-            ['Акт выполненных работ', 'Счёт на оплату'],
+            ['Акт выполненных работ', 'Счёт на оплату', 'Заявка на закупку'],
             $templates->pluck('name')->all(),
         );
         $this->assertTrue($templates->pluck('is_default')->every(fn (bool $isDefault) => $isDefault));
 
-        // The bodies carry the placeholders and the Cyrillic-capable font of dompdf.
+        // The bodies carry the placeholders and the Cyrillic-capable font of
+        // dompdf; the purchase request (stage 16) carries its own rows/QR
+        // placeholders instead of the items table.
         foreach ($templates as $template) {
-            $this->assertStringContainsString('<tbody>{{items.rows}}</tbody>', $template->body);
-            $this->assertStringContainsString('{{order.total}}', $template->body);
-            $this->assertStringContainsString('{{order.balance_due}}', $template->body);
+            if ($template->type === DocumentTemplate::TYPE_PURCHASE_REQUEST) {
+                $this->assertStringContainsString('{{purchase.rows}}', $template->body);
+            } else {
+                $this->assertStringContainsString('<tbody>{{items.rows}}</tbody>', $template->body);
+                $this->assertStringContainsString('{{order.total}}', $template->body);
+                $this->assertStringContainsString('{{order.balance_due}}', $template->body);
+            }
+
             $this->assertStringContainsString('DejaVu Sans', $template->body);
         }
     }
@@ -57,7 +64,7 @@ class DocumentTemplatesTest extends TestCase
         $this->actAsMember($owner, $tenant)
             ->getJson('/documents/templates')
             ->assertOk()
-            ->assertJsonCount(2, 'data')
+            ->assertJsonCount(3, 'data')
             ->assertJsonPath('data.0.type', DocumentTemplate::TYPE_ACT);
     }
 
@@ -85,7 +92,7 @@ class DocumentTemplatesTest extends TestCase
             ->assertJsonPath('data.name', 'Счёт с логотипом')
             ->assertJsonPath('data.is_default', false);
 
-        $this->assertSame(3, $tenant->documentTemplates()->count());
+        $this->assertSame(4, $tenant->documentTemplates()->count());
     }
 
     public function test_the_default_mark_moves_to_the_new_template_of_the_type(): void

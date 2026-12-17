@@ -75,6 +75,7 @@ class ImportScreensTest extends TestCase
             ->toArray(null, true, true, false);
 
         $this->assertSame('Наименование', $rows[0][0]);
+        $this->assertSame('Цена закупки, ₽', $rows[0][2]);
         $this->assertSame('Минимальный остаток', $rows[0][4]);
         $this->assertSame('Закупочная единица', $rows[0][5]);
         $this->assertSame('Сколько расходных единиц в одной закупочной', $rows[0][6]);

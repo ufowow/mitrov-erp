@@ -82,7 +82,7 @@ class ImportService
         $headers = [
             'Наименование',
             'Расходная единица',
-            'Цена за единицу, ₽',
+            'Цена закупки, ₽',
             'Остаток',
             'Минимальный остаток',
             'Закупочная единица',
@@ -211,10 +211,19 @@ class ImportService
             return null;
         }
 
+        $priceKop = (int) round((float) $price * 100); // rubles to kopecks (spec §4)
+
+        // The price of the file is the price of a purchase unit when the pair
+        // is set (feedback 2026-12-18: they buy in batches): 675 ₽ за «уп» из
+        // 100 шт → 6,75 ₽ за шт. Without the pair — the price of the base unit.
+        if ($purchaseUnit !== '' && $factor !== '') {
+            $priceKop = (int) round($priceKop / (float) $factor);
+        }
+
         return [
             'name' => $name,
             'unit' => $unit,
-            'price' => (int) round((float) $price * 100), // rubles to kopecks (spec §4)
+            'price' => $priceKop,
             'stock_qty' => $stockQty === '' ? 0.0 : (float) $stockQty,
             'min_stock_qty' => $minStockQty === '' ? 0.0 : (float) $minStockQty,
             'purchase_unit' => $purchaseUnit === '' ? null : $purchaseUnit,

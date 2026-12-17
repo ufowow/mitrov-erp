@@ -10,6 +10,10 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\AuditLogger;
 use App\Support\MoneyToWords;
+use App\Support\PurchaseNeed;
+use App\Support\PurchaseNeedRow;
+use BaconQrCode\Renderer\GDLibRenderer;
+use BaconQrCode\Writer;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Support\Facades\DB;
@@ -26,16 +30,24 @@ class DocumentService
     public function __construct(
         protected OrderService $orders,
         protected AuditLogger $audit,
+        protected PurchaseNeedService $needs,
     ) {}
 
     /**
      * Substitute the placeholders into the template body. The sums of the
      * order are always rendered (spec §6.3: document rights are separate —
-     * those who generate documents see the prices, criterion 11.8).
+     * those who generate documents see the prices, criterion 11.8). The
+     * purchase request adds its own block (stage 16) — it has no prices.
      */
-    public function renderTemplate(DocumentTemplate $template, Order $order): string
+    public function renderTemplate(DocumentTemplate $template, Order $order, ?Document $document = null): string
     {
-        return strtr($template->body, $this->placeholders($order));
+        $placeholders = $this->placeholders($order);
+
+        if ($template->type === DocumentTemplate::TYPE_PURCHASE_REQUEST) {
+            $placeholders += $this->purchasePlaceholders($order, $document);
+        }
+
+        return strtr($template->body, $placeholders);
     }
 
     /**
@@ -45,18 +57,20 @@ class DocumentService
     public function generate(Order $order, DocumentTemplate $template, User $user): Document
     {
         return DB::transaction(function () use ($order, $template): Document {
-            $document = $order->documents()->create([
-                'template_id' => $template->id,
-                'type' => $template->type,
-                'number' => $this->nextNumber($order->tenant, $template->type),
-                'generated_at' => now(),
-            ]);
-
-            $path = sprintf('documents/%d/%s.pdf', $order->tenant_id, $document->number);
+            // Рендер до создания строки: {{purchase.version}} считает версии
+            // заявки заказа, строка текущей не должна попасть в счёт.
+            $number = $this->nextNumber($order->tenant, $template->type);
+            $path = sprintf('documents/%d/%s.pdf', $order->tenant_id, $number);
 
             Storage::disk('local')->put($path, $this->renderPdf($this->renderTemplate($template, $order)));
 
-            $document->update(['file_path' => $path]);
+            $document = $order->documents()->create([
+                'template_id' => $template->id,
+                'type' => $template->type,
+                'number' => $number,
+                'generated_at' => now(),
+                'file_path' => $path,
+            ]);
 
             $this->audit->log('document.generated', 'document', $document->id, [
                 'number' => $document->number,
@@ -198,6 +212,63 @@ class DocumentService
                 .'<td class="r">'.$this->formatMoney($this->lineAmount($item)).'</td>'
                 .'</tr>';
         })->implode('');
+    }
+
+    /**
+     * The placeholders of the purchase request (stage 16). Without the
+     * document — the render before the row exists (generate()): the next
+     * number and the version that is not yet in the count. With the document
+     * — its own stored number and its position among the requests of the
+     * order: the preview must show the same values as the saved PDF.
+     *
+     * @return array<string, string>
+     */
+    protected function purchasePlaceholders(Order $order, ?Document $document = null): array
+    {
+        $requests = $order->documents()->where('type', DocumentTemplate::TYPE_PURCHASE_REQUEST);
+
+        if ($document !== null) {
+            $number = $document->number;
+            $version = $requests->orderBy('id')->pluck('id')->search($document->id) + 1;
+        } else {
+            $number = $this->nextNumber($order->tenant, DocumentTemplate::TYPE_PURCHASE_REQUEST);
+            $version = $requests->count() + 1;
+        }
+
+        return [
+            '{{purchase.number}}' => $number,
+            '{{purchase.version}}' => (string) $version,
+            '{{purchase.rows}}' => $this->purchaseRows($this->needs->forOrder($order)),
+            '{{purchase.qr}}' => $this->qrImg((string) route('orders.show', $order)),
+        ];
+    }
+
+    /**
+     * Rows of the purchase table: the material, the need and the stock in the
+     * base unit, the quantity to buy in the purchase unit. No prices (spec:
+     * внутренний документ для цехов).
+     */
+    protected function purchaseRows(PurchaseNeed $need): string
+    {
+        return collect($need->rows)->map(fn (PurchaseNeedRow $row): string => '<tr>'
+            .'<td>'.e($row->material->name).'</td>'
+            .'<td class="r">'.$this->formatQty($row->need).' '.$row->material->unit.'</td>'
+            .'<td class="r">'.$this->formatQty($row->stock).' '.$row->material->unit.'</td>'
+            .'<td class="r">'.$this->formatQty($row->purchaseQty).' '.$row->purchaseUnit.'</td>'
+            .'</tr>')->implode('');
+    }
+
+    /**
+     * QR with the link to the order card: PNG data-URI (bacon-qr-code, the
+     * approved dependency), the file itself is not stored anywhere.
+     */
+    protected function qrImg(string $url): string
+    {
+        $renderer = new GDLibRenderer(256);
+
+        $png = (new Writer($renderer))->writeString($url);
+
+        return '<img src="data:image/png;base64,'.base64_encode($png).'" width="80" height="80" alt="QR">';
     }
 
     /**

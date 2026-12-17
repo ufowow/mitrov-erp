@@ -110,6 +110,34 @@ class ImportTest extends TestCase
         $this->assertSame(10.0, (float) $material->stock_qty);
     }
 
+    public function test_price_is_read_in_the_purchase_basis_when_the_pair_is_set(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+
+        // Цена в файле — за закупочную единицу, когда задана закупочная пара
+        // (фидбек 2026-12-18: закупают партиями); без пары — за расходную.
+        $content = "Наименование,Ед.,Цена,Остаток,Мин. остаток,Закупочная единица,Сколько расходных единиц в одной закупочной\n"
+            ."Саморез,шт,675,0,0,уп,100\n"       // 675 ₽ за уп → 6,75 ₽ за шт
+            ."Плита,м²,1000,0,0,уп,3\n"          // 1000 ₽ за уп → 333,33 ₽ за м² (округление до копейки)
+            ."Труба,м,150.50,0,0,,\n";           // без пары — 150,50 ₽ за м как есть
+
+        $this->actAsMember($owner, $tenant)
+            ->postJson('/materials/import', ['file' => UploadedFile::fake()->createWithContent('materials.csv', $content)])
+            ->assertOk()
+            ->assertJsonPath('data.created', 3)
+            ->assertJsonPath('data.errors', []);
+
+        $screw = Material::query()->where('name', 'Саморез')->sole();
+        $this->assertSame(675, $screw->price);
+        $this->assertSame('уп', $screw->purchase_unit);
+
+        $plate = Material::query()->where('name', 'Плита')->sole();
+        $this->assertSame(33333, $plate->price);
+
+        $pipe = Material::query()->where('name', 'Труба')->sole();
+        $this->assertSame(15050, $pipe->price);
+    }
+
     public function test_import_requires_a_file(): void
     {
         [$owner, $tenant] = $this->createWorkspace();

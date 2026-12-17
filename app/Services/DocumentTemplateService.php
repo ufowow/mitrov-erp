@@ -10,10 +10,11 @@ class DocumentTemplateService
 {
     /**
      * Default templates created with every new workspace (DECISIONS: the
-     * simplified forms of stage 5 — an invoice and an act). The body is plain
-     * HTML with {{...}} placeholders; the rows of the items table are put
-     * instead of {{items.rows}}. «DejaVu Sans» is the dompdf font that
-     * contains Cyrillic glyphs.
+     * simplified forms of stage 5 — an invoice and an act) plus the purchase
+     * request of stage 16. The body is plain HTML with {{...}} placeholders;
+     * the rows of the items table are put instead of {{items.rows}}, the
+     * purchase request — its own {{purchase.*}} block (DocumentService).
+     * «DejaVu Sans» is the dompdf font that contains Cyrillic glyphs.
      *
      * @return array<int, array{type: string, name: string, body: string}>
      */
@@ -105,14 +106,48 @@ HTML,
 </html>
 HTML,
             ],
+            [
+                'type' => DocumentTemplate::TYPE_PURCHASE_REQUEST,
+                'name' => 'Заявка на закупку',
+                'body' => <<<'HTML'
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Заявка на закупку {{purchase.number}}</title>
+<style>
+  body { font-family: 'DejaVu Sans', sans-serif; font-size: 12pt; color: #1f2937; }
+  h1 { font-size: 16pt; margin: 0 0 4pt; }
+  table { width: 100%; border-collapse: collapse; margin-top: 16pt; }
+  th, td { border: 1px solid #9ca3af; padding: 6pt 8pt; text-align: left; }
+  th { background: #f3f4f6; }
+  td.r, th.r { text-align: right; }
+  .qr { margin-top: 24pt; }
+</style>
+</head>
+<body>
+<h1>Заявка на закупку № {{purchase.number}} (версия {{purchase.version}})</h1>
+<p>Дата: {{date}}</p>
+<p><strong>Заказ:</strong> {{order.number}}</p>
+<p><strong>Срок исполнения:</strong> {{order.due_date}}</p>
+<table>
+<thead><tr><th>Материал</th><th class="r">Потребность</th><th class="r">Склад</th><th class="r">Закупить</th></tr></thead>
+<tbody>{{purchase.rows}}</tbody>
+</table>
+<div class="qr">{{purchase.qr}}</div>
+</body>
+</html>
+HTML,
+            ],
         ];
     }
 
     /**
      * Create the default templates for a new workspace (spec §11.1). Without
-     * an argument — the two metalworking templates; an industry preset passes
-     * its own `[type, name]` rows, the body of a known type is taken from the
-     * defaults (the layout is the same for all industries).
+     * an argument — the three default templates (invoice, act, purchase
+     * request); an industry preset passes its own `[type, name]` rows, the
+     * body of a known type is taken from the defaults (the layout is the same
+     * for all industries).
      *
      * @param  list<array{type: string, name: string, body?: string}>|null  $templates
      * @return list<DocumentTemplate>

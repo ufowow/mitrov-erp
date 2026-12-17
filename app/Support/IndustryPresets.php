@@ -186,8 +186,9 @@ class IndustryPresets
     /**
      * The templates of a preset are `[type, name]` pairs: the types are fixed
      * in the system (invoice/act), the names follow the industry (spec §7).
+     * The purchase request (stage 16) is named the same for every industry.
      *
-     * @param  list<string>  $names  in the order invoice, act
+     * @param  array{0: string, 1: string}  $names
      * @return list<array{type: string, name: string}>
      */
     protected static function templateTypes(array $names): array
@@ -195,6 +196,7 @@ class IndustryPresets
         return [
             ['type' => DocumentTemplate::TYPE_INVOICE, 'name' => $names[0]],
             ['type' => DocumentTemplate::TYPE_ACT, 'name' => $names[1]],
+            ['type' => DocumentTemplate::TYPE_PURCHASE_REQUEST, 'name' => 'Заявка на закупку'],
         ];
     }
 }

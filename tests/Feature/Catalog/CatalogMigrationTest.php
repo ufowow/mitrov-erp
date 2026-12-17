@@ -25,9 +25,10 @@ class CatalogMigrationTest extends TestCase
         // the price journal, the unit costs) are rolled back with it, plus the
         // three of the stage 7 (custom field defs, assets, orders.asset_id),
         // the statuses backfill for the legacy tenants, the description
-        // of the document templates (stage 9.5) and the purchase unit fields
-        // of the materials (stage 15).
-        Artisan::call('migrate:rollback', ['--step' => 12]);
+        // of the document templates (stage 9.5), the purchase unit fields
+        // of the materials (stage 15) and the purchase request template
+        // backfill (stage 16).
+        Artisan::call('migrate:rollback', ['--step' => 13]);
 
         $tenantA = (int) DB::table('tenants')->insertGetId([
             'name' => 'Мастерская А',

@@ -131,7 +131,13 @@
                             {{-- Цена за единицу приходит копейками, как и везде (спека §4, §5 правило 9);
                                  пустое поле уходит пустым — приход берёт цену справочника --}}
                             <div>
-                                <x-input-label for="receive-price" :value="__('Цена за единицу, ₽')" />
+                                {{-- Базис цены следует единице ввода: «в закупочных» —
+                                     цена за закупочную единицу (бэкенд делит на фактор). --}}
+                                <x-input-label for="receive-price">
+                                    <span x-text="unitIn === 'purchase' && purchaseUnit
+                                        ? 'Цена за ' + purchaseUnit + ', ₽'
+                                        : 'Цена за ' + (baseUnit || 'единицу') + ', ₽'">Цена за единицу, ₽</span>
+                                </x-input-label>
                                 {{-- Цена без шага 0,5 — до копеек (фидбек: округление цены убрано) --}}
                                 <x-text-input id="receive-price" type="number" min="0" step="0.01"
                                               x-model.number="priceRub" class="block mt-1 w-full" />

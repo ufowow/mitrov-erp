@@ -7,6 +7,7 @@ use App\Models\Material;
 use App\Models\Product;
 use App\Services\DocumentService;
 use App\Services\DocumentTemplateService;
+use App\Services\Telegram\HttpTelegramTransport;
 use App\Services\Telegram\TelegramTransport;
 use App\Services\Telegram\TelegramTransportException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -114,6 +115,22 @@ class PurchaseRequestTelegramTest extends TestCase
         $this->assertNull($document->refresh()->sent_at);
     }
 
+    public function test_missing_file_fails_with_a_clear_error_and_not_sent(): void
+    {
+        [$user, $tenant, $order, $document] = $this->purchaseDocument();
+        $tenant->update(['settings' => ['telegram.chat_id' => '-1001234567890']]);
+        Storage::disk('local')->delete($document->file_path);
+
+        $this->actAsMember($user, $tenant)
+            ->from("/orders/{$order->id}")
+            ->post("/documents/{$document->id}/send-telegram")
+            ->assertRedirect("/orders/{$order->id}")
+            ->assertSessionHasErrors('telegram_chat_id');
+
+        $this->assertSame([], $this->transport->documents);
+        $this->assertNull($document->refresh()->sent_at);
+    }
+
     public function test_only_purchase_requests_can_be_sent_to_the_chat(): void
     {
         [$user, $tenant, $order, $document] = $this->purchaseDocument();
@@ -165,10 +182,10 @@ class PurchaseRequestTelegramTest extends TestCase
             'api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1]]),
         ]);
 
-        $transport = new \App\Services\Telegram\HttpTelegramTransport;
+        $transport = new HttpTelegramTransport;
         config(['services.telegram.bot_token' => 'TESTTOKEN']);
 
-        $transport->sendDocument('-100123', 'ЗАК-000001.pdf', "%PDF-1.4 fake", 'Заявка');
+        $transport->sendDocument('-100123', 'ЗАК-000001.pdf', '%PDF-1.4 fake', 'Заявка');
 
         // Multipart-тело не парсится в параметры запроса — ассерт по частям тела.
         Http::assertSent(function ($request) {

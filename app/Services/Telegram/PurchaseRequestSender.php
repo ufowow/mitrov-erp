@@ -30,7 +30,17 @@ class PurchaseRequestSender
             ]);
         }
 
-        $content = (string) Storage::disk('local')->get((string) $document->file_path);
+        // PDF удалён с диска (или не сгенерирован) — Telegram получил бы
+        // пустой «документ» и ответил невнятным 400. Своё сообщение с
+        // реальной причиной уходит в тот же catch контроллера.
+        if ($document->file_path === null || ! Storage::disk('local')->exists($document->file_path)) {
+            throw new TelegramTransportException(
+                __('Файл заявки :number не найден на диске.', ['number' => $document->number]),
+                statusCode: 404,
+            );
+        }
+
+        $content = (string) Storage::disk('local')->get($document->file_path);
 
         $this->transport->sendDocument(
             $chatId,

@@ -74,15 +74,21 @@ class CatalogScreensTest extends TestCase
             'unit' => 'м',
             'purchase_unit' => 'т',
             'factor_to_base' => 434.782,
+            'price' => 10000, // 100 ₽ за расходную (м)
         ]);
 
         $this->actAsMember($owner, $tenant)
             ->get('/stock')
             ->assertOk()
-            // Цена справочника — всегда за расходную единицу (этап 15).
-            ->assertSee('Цена закупки, ₽ за расходную единицу')
+            // Базис ввода цены — выбирается: закупают партиями (фидбек 2026-12-18),
+            // сервер получает цену уже за расходную единицу.
+            ->assertSee('Цена закупки, ₽')
+            ->assertSee('name="price_basis"', false)
+            ->assertSee('за закупочную')
+            ->assertSee('за расходную')
+            // У материала с конвертацией по умолчанию закупочный базис.
+            ->assertSee("basis === 'purchase'", false)
             // Цена прихода: базис следует единице ввода (расходные/закупочные).
-            ->assertSee('Цена за единицу, ₽')
             ->assertSee("'Цена за ' + purchaseUnit + ', ₽'", false)
             ->assertSee("'Цена за ' + (baseUnit || 'единицу') + ', ₽'", false);
     }

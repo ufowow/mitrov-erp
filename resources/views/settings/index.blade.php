@@ -158,6 +158,26 @@
                 </form>
             </div>
 
+            {{-- Блок «Чат закупок» (этап 16): id общего чата для отправки заявок --}}
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                <h3 class="font-semibold text-lg text-ink">{{ __('Чат закупок') }}</h3>
+                <p class="mt-1 text-sm text-ink-secondary">
+                    {{ __('Chat ID общего чата мастерской: сюда уходит заявка на закупку по кнопке «Отправить в чат».') }}
+                </p>
+
+                <form method="POST" action="{{ route('settings.telegram') }}" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+                    @csrf
+                    @method('PATCH')
+                    <div class="sm:w-64">
+                        <x-input-label for="telegram-chat" :value="__('Chat ID')" />
+                        <x-text-input id="telegram-chat" name="telegram_chat_id" class="block mt-1 w-full"
+                                      :value="old('telegram_chat_id', $settings['telegram.chat_id'] ?? '')" autocomplete="off" />
+                        <x-input-error :messages="$errors->get('telegram_chat_id')" class="mt-2" />
+                    </div>
+                    <x-primary-button>{{ __('Сохранить') }}</x-primary-button>
+                </form>
+            </div>
+
             {{-- Блок «Терминология» (спека §4.4): словарь в tenants.settings; пустое поле — сброс на дефолт --}}
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <h3 class="font-semibold text-lg text-ink">{{ __('Терминология') }}</h3>

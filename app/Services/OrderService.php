@@ -690,11 +690,12 @@ class OrderService
 
     /**
      * Total requirement of the order, sorted by material name so the warnings
-     * stay stable.
+     * stay stable. Public: it is also the aggregation of the purchase
+     * calculation (PurchaseNeedService, stage 16).
      *
      * @return Collection<int, array{0: Material, 1: float}>
      */
-    protected function requiredMaterials(Order $order): Collection
+    public function requiredMaterials(Order $order): Collection
     {
         $qtyByMaterial = [];
 

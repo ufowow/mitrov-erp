@@ -16,4 +16,11 @@ interface TelegramTransport
      * @throws TelegramTransportException
      */
     public function send(string $chatId, string $html): void;
+
+    /**
+     * Sends a file (the purchase request PDF, stage 16) with a caption.
+     *
+     * @throws TelegramTransportException
+     */
+    public function sendDocument(string $chatId, string $filename, string $content, string $caption): void;
 }

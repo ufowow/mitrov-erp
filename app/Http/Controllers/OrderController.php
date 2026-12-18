@@ -17,7 +17,10 @@ use App\Models\Product;
 use App\Models\Task;
 use App\Models\Tenant;
 use App\Services\OrderService;
+use App\Services\PurchaseNeedService;
 use App\Support\CustomFields;
+use App\Support\PurchaseNeed;
+use App\Support\PurchaseNeedRow;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -416,6 +419,15 @@ class OrderController extends Controller
             // it the links are not rendered at all (a storekeeper sees orders
             // but not the documents).
             'canViewDocuments' => $user?->scopeFor('documents.view') !== null,
+            // Блок «Закупка» (этап 16): потребность минус склад и заявки заказа.
+            'purchaseNeed' => $this->presentPurchaseNeed(app(PurchaseNeedService::class)->forOrder($order)),
+            'purchaseEmptyComposition' => $order->items->isEmpty(),
+            'purchaseDocuments' => $order->documents()->with('template')
+                ->where('type', DocumentTemplate::TYPE_PURCHASE_REQUEST)
+                ->orderBy('id')
+                ->get(),
+            'purchaseChatConfigured' => filled($order->tenant->settings['telegram.chat_id'] ?? null),
+            'canSendDocuments' => (bool) $user?->can('documents.send'),
             // The link «из позиции в карточку изделия» (spec §8.1) follows
             // products.view: an executor sees the name as plain text.
             'canProducts' => $user?->scopeFor('products.view') !== null,
@@ -456,5 +468,29 @@ class OrderController extends Controller
         }
 
         return $metrics;
+    }
+
+    /**
+     * The purchase block of the card as plain arrays for the view (stage 16).
+     *
+     * @return array{rows: list<array{name: string, unit: string, need: float, stock: float, purchaseQty: float, purchaseUnit: string}>, unconvertible: list<array{name: string, unit: string, qty: float}>}
+     */
+    protected function presentPurchaseNeed(PurchaseNeed $need): array
+    {
+        return [
+            'rows' => array_map(fn (PurchaseNeedRow $row): array => [
+                'name' => $row->material->name,
+                'unit' => $row->material->unit,
+                'need' => $row->need,
+                'stock' => $row->stock,
+                'purchaseQty' => $row->purchaseQty,
+                'purchaseUnit' => $row->purchaseUnit,
+            ], $need->rows),
+            'unconvertible' => array_map(fn (array $entry): array => [
+                'name' => $entry[0]->name,
+                'unit' => $entry[0]->unit,
+                'qty' => $entry[1],
+            ], $need->unconvertible),
+        ];
     }
 }

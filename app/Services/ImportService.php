@@ -20,7 +20,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
  */
 class ImportService
 {
-    /** Columns in the file order: name, unit, price (rubles), stock, min stock. */
+    /** Columns in the file order: name, base unit, price (rubles), stock, min stock, purchase unit, factor to base. */
     protected const COLUMN_NAME = 0;
 
     protected const COLUMN_UNIT = 1;
@@ -30,6 +30,10 @@ class ImportService
     protected const COLUMN_STOCK_QTY = 3;
 
     protected const COLUMN_MIN_STOCK_QTY = 4;
+
+    protected const COLUMN_PURCHASE_UNIT = 5;
+
+    protected const COLUMN_FACTOR_TO_BASE = 6;
 
     public function __construct(protected MaterialService $materials) {}
 
@@ -75,7 +79,15 @@ class ImportService
      */
     public function template(): string
     {
-        $headers = ['Наименование', 'Единица', 'Цена за единицу, ₽', 'Остаток', 'Минимальный остаток'];
+        $headers = [
+            'Наименование',
+            'Расходная единица',
+            'Цена закупки, ₽',
+            'Остаток',
+            'Минимальный остаток',
+            'Закупочная единица',
+            'Сколько расходных единиц в одной закупочной',
+        ];
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -183,12 +195,39 @@ class ImportService
             return null;
         }
 
+        // Optional purchase-unit columns (stage 15): empty cells behave as before.
+        $purchaseUnit = $this->cell($cells, self::COLUMN_PURCHASE_UNIT);
+        $factor = $this->normalizedCell($cells, self::COLUMN_FACTOR_TO_BASE);
+
+        if ($factor !== '' && $purchaseUnit === '') {
+            $errors[] = ['row' => $row, 'message' => __('Укажите закупочную единицу — число задаётся вместе с ней.')];
+
+            return null;
+        }
+
+        if ($factor !== '' && (! $this->isValidNumber($factor) || (float) $factor <= 0)) {
+            $errors[] = ['row' => $row, 'message' => __('Сколько расходных единиц в одной закупочной — положительное число.')];
+
+            return null;
+        }
+
+        $priceKop = (int) round((float) $price * 100); // rubles to kopecks (spec §4)
+
+        // The price of the file is the price of a purchase unit when the pair
+        // is set (feedback 2026-12-18: they buy in batches): 675 ₽ за «уп» из
+        // 100 шт → 6,75 ₽ за шт. Without the pair — the price of the base unit.
+        if ($purchaseUnit !== '' && $factor !== '') {
+            $priceKop = (int) round($priceKop / (float) $factor);
+        }
+
         return [
             'name' => $name,
             'unit' => $unit,
-            'price' => (int) round((float) $price * 100), // rubles to kopecks (spec §4)
+            'price' => $priceKop,
             'stock_qty' => $stockQty === '' ? 0.0 : (float) $stockQty,
             'min_stock_qty' => $minStockQty === '' ? 0.0 : (float) $minStockQty,
+            'purchase_unit' => $purchaseUnit === '' ? null : $purchaseUnit,
+            'factor_to_base' => $factor === '' ? null : (float) $factor,
             'lot_size' => null,
         ];
     }

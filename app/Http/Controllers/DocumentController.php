@@ -9,6 +9,8 @@ use App\Models\Order;
 use App\Models\Permission;
 use App\Services\DocumentService;
 use App\Services\DocumentTemplateService;
+use App\Services\Telegram\PurchaseRequestSender;
+use App\Services\Telegram\TelegramTransportException;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -36,6 +39,7 @@ class DocumentController extends Controller
         protected TenantContext $context,
         protected DocumentService $documents,
         protected DocumentTemplateService $templates,
+        protected PurchaseRequestSender $purchaseRequests,
     ) {}
 
     /**
@@ -99,6 +103,35 @@ class DocumentController extends Controller
     }
 
     /**
+     * Заявка на закупку заказа (этап 16): дефолтный шаблон типа
+     * purchase_request, одна кнопка без выбора формы. Нет шаблона —
+     * ошибка валидации на карточке заказа.
+     */
+    public function storePurchaseRequest(Request $request, Order $order): JsonResponse|RedirectResponse
+    {
+        $this->requireTenant();
+
+        $template = $this->templates->defaultFor($order->tenant, DocumentTemplate::TYPE_PURCHASE_REQUEST);
+
+        if ($template === null) {
+            // Редирект задан явно: без referer (например, в тестах) back()
+            // уводил бы с карточки заказа — а ошибка про неё.
+            throw ValidationException::withMessages([
+                'template_id' => __('В мастерской нет шаблона заявки на закупку.'),
+            ])->redirectTo(route('orders.show', $order));
+        }
+
+        $document = $this->documents->generate($order, $template, $request->user());
+
+        if ($request->wantsJson()) {
+            return response()->json(['data' => $this->present($document)], 201);
+        }
+
+        return redirect()->route('orders.show', $order)
+            ->with('success', __('Заявка на закупку :number создана.', ['number' => $document->number]));
+    }
+
+    /**
      * JSON card of the document; the HTML branch is the preview: the rendered
      * template body without any layout of the screens (spec §8.5).
      */
@@ -111,7 +144,9 @@ class DocumentController extends Controller
 
             abort_if($template === null, 404);
 
-            return response($this->documents->renderTemplate($template, $document->order))
+            // Свой номер заявки в превью (этап 16): без документа рендер
+            // посчитал бы следующий номер — не тот, что в сохранённом PDF.
+            return response($this->documents->renderTemplate($template, $document->order, $document))
                 ->header('Content-Type', 'text/html; charset=UTF-8');
         }
 
@@ -119,13 +154,19 @@ class DocumentController extends Controller
     }
 
     /**
-     * Download of the PDF from the local disk (spec §8.5, criterion 11.8).
+     * Download of the PDF from the local disk (spec §8.5, criterion 11.8);
+     * ?view=1 shows it in the browser instead (inline) — the purchase request
+     * opens this way from the order card (stage 16).
      */
     public function pdf(Request $request, Document $document): StreamedResponse
     {
         $this->requireTenant();
 
         abort_if($document->file_path === null, 404);
+
+        if ($request->boolean('view')) {
+            return Storage::disk('local')->response($document->file_path, $document->number.'.pdf');
+        }
 
         return Storage::disk('local')->download($document->file_path, $document->number.'.pdf');
     }
@@ -146,6 +187,44 @@ class DocumentController extends Controller
 
         return redirect()->route('documents.index')
             ->with('success', __('Документ :number отправлен клиенту.', ['number' => $document->number]));
+    }
+
+    /**
+     * Отправка файла заявки в общий чат мастерской (этап 16): только
+     * purchase_request, чат из настроек, отметка «отправлен» после успеха.
+     */
+    public function sendTelegram(Request $request, Document $document): JsonResponse|RedirectResponse
+    {
+        $this->requireTenant();
+
+        abort_unless(
+            $document->type === DocumentTemplate::TYPE_PURCHASE_REQUEST,
+            422,
+            __('В чат отправляют только заявки на закупку.'),
+        );
+
+        try {
+            $document = $this->purchaseRequests->send($document, $request->user());
+        } catch (ValidationException|TelegramTransportException $exception) {
+            // Нет чата — ошибка валидации; Telegram не принял — его текст.
+            // Оба случая: ничего не отправлено, «отправлен» не ставится.
+            $errors = $exception instanceof ValidationException
+                ? $exception->errors()
+                : ['telegram_chat_id' => $exception->getMessage()];
+
+            if ($request->wantsJson()) {
+                throw $exception;
+            }
+
+            return redirect()->route('orders.show', $document->order)->withErrors($errors);
+        }
+
+        if ($request->wantsJson()) {
+            return response()->json(['data' => $this->present($document)]);
+        }
+
+        return redirect()->route('orders.show', $document->order)
+            ->with('success', __('Заявка :number отправлена в чат.', ['number' => $document->number]));
     }
 
     /**
@@ -328,7 +407,11 @@ class DocumentController extends Controller
     protected function validateTemplate(Request $request): array
     {
         $data = $request->validate([
-            'type' => ['required', Rule::in([DocumentTemplate::TYPE_INVOICE, DocumentTemplate::TYPE_ACT])],
+            'type' => ['required', 'in:'.implode(',', [
+                DocumentTemplate::TYPE_INVOICE,
+                DocumentTemplate::TYPE_ACT,
+                DocumentTemplate::TYPE_PURCHASE_REQUEST,
+            ])],
             'name' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string', 'max:50000'],
             'description' => ['nullable', 'string', 'max:500'],

@@ -7,6 +7,8 @@
     $overdue = $order['due_date'] !== null && $order['due_date'] < $today;
     $selectClass = 'block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm';
     $taskStatuses = ['todo' => 'Ожидает', 'in_progress' => 'В работе', 'done' => 'Готово'];
+    // Количество как на складе: 2.500 → «2,5», 4.000 → «4».
+    $qty = fn ($value) => rtrim(rtrim(number_format((float) $value, 3, ',', ' '), '0'), ',');
 @endphp
 
 <x-app-layout>
@@ -334,6 +336,87 @@
                 @endif
             </div>
 
+            {{-- Блок «Закупка» (этап 16): потребность минус склад, заявка на закупку --}}
+            @if ($canGenerate || $canViewDocuments)
+                <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                    <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <h3 class="font-semibold text-lg text-ink">{{ __('Закупка') }}</h3>
+
+                        @if ($canGenerate)
+                            <form method="POST" action="{{ route('orders.purchase_request', $order['id']) }}" class="shrink-0">
+                                @csrf
+                                <x-primary-button>{{ __('Сформировать заявку') }}</x-primary-button>
+                            </form>
+                        @endif
+                    </div>
+
+                    <x-input-error :messages="$errors->get('template_id')" class="mt-2" />
+
+                    @if ($purchaseEmptyComposition)
+                        <p class="mt-4 text-sm text-ink-secondary">{{ __('Состав заказа пуст') }}</p>
+                    @elseif (count($purchaseNeed['rows']) === 0 && count($purchaseNeed['unconvertible']) === 0)
+                        <p class="mt-4 text-sm text-ink-secondary">{{ __('Закупать нечего — склад покрывает потребность.') }}</p>
+                    @else
+                        <table class="mt-4 w-full text-sm">
+                            <thead>
+                                <tr class="text-left text-ink-secondary">
+                                    <th class="py-2 font-medium">{{ __('Материал') }}</th>
+                                    <th class="py-2 text-right font-medium">{{ __('Потребность') }}</th>
+                                    <th class="py-2 text-right font-medium">{{ __('Склад') }}</th>
+                                    <th class="py-2 text-right font-medium">{{ __('Закупить') }}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($purchaseNeed['rows'] as $row)
+                                    <tr class="border-t border-line">
+                                        <td class="py-2 text-ink">{{ $row['name'] }}</td>
+                                        <td class="py-2 text-right text-ink-secondary">{{ $qty($row['need']) }} {{ $row['unit'] }}</td>
+                                        <td class="py-2 text-right text-ink-secondary">{{ $qty($row['stock']) }} {{ $row['unit'] }}</td>
+                                        <td class="py-2 text-right font-semibold text-ink">{{ $qty($row['purchaseQty']) }} {{ $row['purchaseUnit'] }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+
+                        @if (count($purchaseNeed['unconvertible']) > 0)
+                            <ul class="mt-3 space-y-1 text-sm text-status-warning">
+                                @foreach ($purchaseNeed['unconvertible'] as $entry)
+                                    <li>{{ __('У :name нет закупочной единицы с коэффициентом — закупка считается вручную.', ['name' => $entry['name']]) }}</li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    @endif
+
+                    @if ($canViewDocuments && $purchaseDocuments->isNotEmpty())
+                        <ul class="mt-4 space-y-2">
+                            @foreach ($purchaseDocuments as $index => $document)
+                                <li class="flex flex-col gap-2 rounded-lg border border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div class="min-w-0">
+                                        <span class="font-medium text-ink">{{ $document->number }}</span>
+                                        <span class="ml-2 text-xs text-ink-secondary">
+                                            {{ __('версия :n', ['n' => $index + 1]) }} · {{ $document->generated_at?->format('d.m.Y H:i') }}
+                                            @if ($document->sent_at !== null) · {{ __('отправлен') }} @endif
+                                        </span>
+                                    </div>
+                                    <div class="flex items-center gap-3 shrink-0">
+                                        <a href="{{ route('documents.pdf', $document) }}" class="text-sm text-brand-orange hover:underline">
+                                            {{ __('Скачать') }}
+                                        </a>
+
+                                        @if ($canSendDocuments && $purchaseChatConfigured && $purchaseDocuments->last()->is($document))
+                                            <form method="POST" action="{{ route('documents.send_telegram', $document) }}">
+                                                @csrf
+                                                <x-secondary-button type="submit">{{ __('Отправить в чат') }}</x-secondary-button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+            @endif
+
             {{-- Блок «Документы» (спека §8.1, §8.5): автогенерированный акт триггера «Отгружен» появляется здесь же --}}
             @if ($canViewDocuments || $canGenerate)
                 @php
@@ -397,7 +480,7 @@
                                                 {{ __('Предпросмотр') }}
                                             </a>
 
-                                            <a href="{{ route('documents.pdf', $document) }}"
+                                            <a href="{{ route('documents.pdf', [$document, 'view' => 1]) }}" target="_blank"
                                                class="text-sm text-brand-orange hover:underline">
                                                 PDF
                                             </a>

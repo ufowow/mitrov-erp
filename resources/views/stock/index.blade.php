@@ -53,16 +53,43 @@
 
                     <form method="POST" action="{{ route('stock.receive') }}"
                           class="mt-4 grid gap-4 sm:grid-cols-3 sm:items-start" x-show="receiving" x-cloak
-                          x-data="{ priceRub: @js(old('unit_price') !== null && old('unit_price') !== '' ? ((int) old('unit_price')) / 100 : '') }">
+                          x-data="{
+                              priceRub: @js(old('unit_price') !== null && old('unit_price') !== '' ? ((int) old('unit_price')) / 100 : ''),
+                              unitIn: @js(old('input_unit', 'base')),
+                              qty: null,
+                              purchaseUnit: '',
+                              baseUnit: '',
+                              factor: 0,
+                              pick(e) {
+                                  const o = e.target.selectedOptions[0] || {};
+                                  this.purchaseUnit = o.dataset.purchaseUnit || '';
+                                  this.baseUnit = o.dataset.baseUnit || '';
+                                  this.factor = parseFloat(o.dataset.factor || '0');
+                                  // Смена материала сбрасывает единицу: у другого материала закупочной может не быть.
+                                  this.unitIn = 'base';
+                              },
+                              get convertible() { return this.purchaseUnit !== '' && this.factor > 0 },
+                              get hint() {
+                                  return '1 ' + this.purchaseUnit + ' ≈ ' + this.factor.toLocaleString('ru-RU', { maximumFractionDigits: 6 }) + ' ' + this.baseUnit
+                              },
+                              get preview() {
+                                  return this.unitIn === 'purchase' && this.qty > 0 && this.factor > 0
+                                      ? '= ' + (this.qty * this.factor).toLocaleString('ru-RU', { maximumFractionDigits: 3 }) + ' ' + this.baseUnit
+                                      : null
+                              }
+                          }">
                         @csrf
 
                         <div>
                             <x-input-label for="receive-material" :value="__('Материал')" />
-                            <select id="receive-material" name="material_id"
+                            <select id="receive-material" name="material_id" @change="pick($event)"
                                     class="block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
                                 <option value="">{{ __('Выберите материал') }}</option>
                                 @foreach ($materials as $material)
-                                    <option value="{{ $material->id }}" @selected(old('material_id') == $material->id)>
+                                    <option value="{{ $material->id }}" @selected(old('material_id') == $material->id)
+                                            data-base-unit="{{ $material->unit }}"
+                                            @if ($material->hasPurchaseUnit()) data-purchase-unit="{{ $material->purchase_unit }}" @endif
+                                            @if ($material->canConvert()) data-factor="{{ (float) $material->factor_to_base }}" @endif>
                                         {{ $material->name }} ({{ $material->unit }})
                                     </option>
                                 @endforeach
@@ -72,16 +99,45 @@
 
                         <div>
                             <x-input-label for="receive-qty" :value="__('Количество')" />
+                            {{-- x-model с .fill: старое значение из :value попадает в состояние, пока форма пустая --}}
                             <x-text-input id="receive-qty" name="qty" type="number" step="0.5" min="0.5"
-                                          class="block mt-1 w-full" :value="old('qty')" />
+                                          x-model.fill.number="qty" class="block mt-1 w-full" :value="old('qty')" />
                             <x-input-error :messages="$errors->get('qty')" class="mt-2" />
+                            <p class="mt-1 text-xs text-ink-secondary" x-show="preview !== null" x-text="preview"></p>
                         </div>
+
+                        {{-- Переключатель единицы ввода виден только у материалов с конвертацией (этап 15) --}}
+                        <div x-show="convertible" x-cloak>
+                            <x-input-label :value="__('Единица ввода')" />
+                            <div class="mt-1 flex flex-col gap-1 text-sm text-ink">
+                                <label class="flex items-center gap-2">
+                                    <input type="radio" name="input_unit" value="base" x-model="unitIn"
+                                           class="border-line-input text-brand-orange focus:ring-brand">
+                                    {{ __('в расходных') }}
+                                </label>
+                                <label class="flex items-center gap-2">
+                                    <input type="radio" name="input_unit" value="purchase" x-model="unitIn"
+                                           class="border-line-input text-brand-orange focus:ring-brand">
+                                    {{ __('в закупочных') }} <span x-text="purchaseUnit ? '(' + purchaseUnit + ')' : ''"></span>
+                                </label>
+                            </div>
+                            <p class="mt-1 text-xs text-ink-secondary" x-show="unitIn === 'purchase'" x-text="hint"></p>
+                        </div>
+
+                        {{-- Ошибка вне блока переключателя: видна и когда материал без конвертации и блок скрыт --}}
+                        <x-input-error :messages="$errors->get('input_unit')" class="mt-2" />
 
                         @if ($canSeeCost)
                             {{-- Цена за единицу приходит копейками, как и везде (спека §4, §5 правило 9);
                                  пустое поле уходит пустым — приход берёт цену справочника --}}
                             <div>
-                                <x-input-label for="receive-price" :value="__('Цена за единицу, ₽')" />
+                                {{-- Базис цены следует единице ввода: «в закупочных» —
+                                     цена за закупочную единицу (бэкенд делит на фактор). --}}
+                                <x-input-label for="receive-price">
+                                    <span x-text="unitIn === 'purchase' && purchaseUnit
+                                        ? 'Цена за ' + purchaseUnit + ', ₽'
+                                        : 'Цена за ' + (baseUnit || 'единицу') + ', ₽'">Цена за единицу, ₽</span>
+                                </x-input-label>
                                 {{-- Цена без шага 0,5 — до копеек (фидбек: округление цены убрано) --}}
                                 <x-text-input id="receive-price" type="number" min="0" step="0.01"
                                               x-model.number="priceRub" class="block mt-1 w-full" />
@@ -115,7 +171,7 @@
                 <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                     <h3 class="font-semibold text-lg text-ink">{{ __('Импорт номенклатуры') }}</h3>
                     <p class="mt-1 text-sm text-ink-secondary">
-                        {{ __('Столбцы: Наименование, Ед., Цена ₽, Остаток, Мин. остаток; первая строка — заголовок. Поддерживаются CSV и XLSX.') }}
+                        {{ __('Столбцы: Наименование, Расходная единица, Цена ₽, Остаток, Мин. остаток, Закупочная единица (необязательно), Сколько расходных единиц в одной закупочной (необязательно); первая строка — заголовок. Поддерживаются CSV и XLSX.') }}
                     </p>
 
                     @if ($import)
@@ -215,6 +271,18 @@
                                             {{ __('Остаток') }}: {{ $qty($material->stock_qty) }} {{ $material->unit }}
                                             @if ((float) $material->min_stock_qty > 0)
                                                 · {{ __('минимум') }} {{ $qty($material->min_stock_qty) }} {{ $material->unit }}
+                                            @endif
+                                            @if ($material->hasPurchaseUnit())
+                                                · {{ __('закупка') }}:
+                                                @if ($material->canConvert())
+                                                    {{ __('1 :p ≈ :n :u', [
+                                                        'p' => $material->purchase_unit,
+                                                        'n' => rtrim(rtrim(number_format((float) $material->factor_to_base, 6, ',', ' '), '0'), ','),
+                                                        'u' => $material->unit,
+                                                    ]) }}
+                                                @else
+                                                    {{ $material->purchase_unit }}
+                                                @endif
                                             @endif
                                         </div>
                                     </div>

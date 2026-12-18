@@ -80,6 +80,9 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:settings.manage')->name('settings.requisites');
     Route::patch('/settings/terminology', [SettingsController::class, 'updateTerminology'])
         ->middleware('can:settings.manage')->name('settings.terminology');
+    // Чат закупок (этап 16): id общего чата мастерской для заявок.
+    Route::patch('/settings/telegram-chat', [SettingsController::class, 'updateTelegramChat'])
+        ->middleware('can:settings.manage')->name('settings.telegram');
     Route::post('/settings/fields', [SettingsController::class, 'storeField'])
         ->middleware('can:settings.manage')->name('settings.fields.store');
     Route::patch('/settings/fields/{field}', [SettingsController::class, 'updateField'])
@@ -207,10 +210,19 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:documents.view,document')->name('documents.pdf');
     Route::post('/documents/{document}/send', [DocumentController::class, 'send'])
         ->middleware('can:documents.send')->name('documents.send');
+    // Отправка заявки на закупку файлом в общий чат (этап 16).
+    Route::post('/documents/{document}/send-telegram', [DocumentController::class, 'sendTelegram'])
+        ->middleware('can:documents.send')->name('documents.send_telegram');
     Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])
         ->middleware('can:documents.view,document')->name('documents.destroy');
     Route::post('/orders/{order}/documents', [DocumentController::class, 'store'])
         ->middleware(['can:orders.view,order', 'can:documents.generate'])->name('orders.documents.store');
+
+    // Заявка на закупку (этап 16): одна кнопка, дефолтный шаблон типа
+    // purchase_request; расчёт виден с заказом (orders.view), генерация —
+    // documents.generate.
+    Route::post('/orders/{order}/purchase-request', [DocumentController::class, 'storePurchaseRequest'])
+        ->middleware(['can:orders.view,order', 'can:documents.generate'])->name('orders.purchase_request');
 
     // The profit report (spec §8.5, criterion 11.9). A financial screen: the
     // whole report requires finance.reports (spec §6.3), 403 without it.

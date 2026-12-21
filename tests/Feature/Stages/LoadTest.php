@@ -114,6 +114,10 @@ class LoadTest extends TestCase
 
         $this->assertSame(1, $overloads->count());
         $this->assertSame('Сварка', $overloads->sole()->payload['name']);
+        // The message speaks the human language: the horizon and the date
+        // «19 декабря», not the ISO line (the review of T7).
+        $this->assertSame(5, $overloads->sole()->payload['horizon']);
+        $this->assertSame('21 декабря', $overloads->sole()->payload['queue_date']);
 
         // The recalculation of the same day (even after the minute of the
         // cache is out) stays quiet — one message per day (criterion 7).
@@ -192,7 +196,10 @@ class LoadTest extends TestCase
         $this->assertSame(0, $center['remaining_minutes']);
         $this->assertSame(0, $center['load_percent']);
         $this->assertNull($center['queue_until']);
-        $this->assertSame(1, $center['stages_count']); // the work sits on the center
+        // The status is neither the load nor the queue: the center is free
+        // and the stage does not reach the queue list (the review of T7).
+        $this->assertSame(0, $center['stages_count']);
+        $this->assertCount(0, $center['stages']);
     }
 
     /** The zero capacity («Мощность не задана»): no division by zero. */
@@ -311,6 +318,35 @@ class LoadTest extends TestCase
             ->assertOk()
             ->assertSee('Свободен')
             ->assertSee('85 %');
+    }
+
+    /**
+     * The queue of the stages of a center on the screen (spec addendum
+     * §5.2) and the warning of the stages without the norm (§4.3) — the
+     * review of T7: zero minutes load nothing but cry for the norm.
+     */
+    public function test_the_workshop_screen_lists_the_stages_and_the_missing_norms(): void
+    {
+        [$owner, $tenant] = $this->exampleShop();
+
+        // The stage without the norm: not into the load, but into the
+        // warning counter (the criterion of the norm, §10.8).
+        $paint = $this->center($tenant, 'Покраска');
+        $zero = $this->stageOn($owner, $tenant, $paint, 0, 'in_progress');
+
+        $page = $this->actAsMember($owner, $tenant)->get('/workshop')->assertOk();
+
+        // The counter of the missing norms over the cards (the stage is one).
+        $page->assertSee('У 1 этапа не задана норма времени');
+
+        // The queue of the center: the orders behind the minutes.
+        $page->assertSee('открытый этап')
+            ->assertSee('план 0 мин')
+            ->assertSee('Заказ '.$zero->order->number);
+
+        // The load is untouched by the zero stage: 4 080 / 4 800 = 85 %.
+        $this->assertSame(0, $this->reload($tenant)->last()['remaining_minutes']);
+        $this->assertSame(85, $this->reload($tenant)->firstWhere('name', 'Сварка')['load_percent']);
     }
 
     /** The zero capacity is announced on the screen, not crashed on. */

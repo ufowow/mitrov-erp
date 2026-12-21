@@ -29,7 +29,7 @@ return [
     'task.assigned' => "<b>Новое задание</b>\n:title (:term №:number)",
 
     // Перегрузка участка (этап 10, дизайн §4): раз в сутки на участок.
-    'workcenter.overload' => "<b>Перегрузка участка «:name»</b>\nЗагрузка :percent %\nВ очереди до :queue_date",
+    'workcenter.overload' => "<b>Перегрузка участка «:name»</b>\nЗагрузка на :horizon дн.: :percent %\nОчередь до :queue_date",
 
     'price.margin_drop' => "<b>Маржа упала ниже порога</b>\nПодорожание «:name» на :percent %\nМаржа «:product_term»: :margin_percent %",
 

@@ -118,12 +118,17 @@ class WorkCenterLoadService
                     'days_label' => $center->daysLabel(),
                     'daily_capacity_minutes' => $daily,
                     'remaining_minutes' => $remaining,
+                    // The work under the load only: the queued orders stand in
+                    // the queue below, they do not make the center busy.
                     'stages_count' => $minutes['stages'][$center->id] ?? 0,
                     'load_percent' => $percent,
                     'level' => self::levelOf($percent),
                     'queue_until' => $daily > 0 && $queued > 0
                         ? $this->workingDayFrom($today, (int) ceil($queued / $daily), $center->workingDays())->toDateString()
                         : null,
+                    // The stages behind the minutes (spec addendum §5.2): the
+                    // queue of the center by the term of the order.
+                    'stages' => $minutes['list'][$center->id] ?? [],
                 ];
             })
             ->values();
@@ -144,23 +149,23 @@ class WorkCenterLoadService
      * started stages of the orders. The external stages (the contractor) are
      * filtered out on the SQL level — the foreign capacity is not ours. The
      * minutes count only for the statuses with `counts_for_load`, the queued
-     * ones (`in_queue`) add to the queue, the count shows the work of the
-     * center as a whole.
+     * ones (`in_queue`) add to the queue; the list keeps the stages behind
+     * the minutes — the queue of the center on «Цех» (spec addendum §5.2).
      *
      * @param  list<int>  $centerIds
-     * @return array{remaining: array<int, int>, queue: array<int, int>, stages: array<int, int>}
+     * @return array{remaining: array<int, int>, queue: array<int, int>, stages: array<int, int>, list: array<int, list<array<string, mixed>>>}
      */
     protected function openMinutes(Tenant $tenant, array $centerIds): array
     {
         $stages = OrderStage::query()
-            ->with('order.status')
+            ->with(['order.status', 'item.product'])
             ->where('is_external', false)
             ->whereIn('status', [OrderStage::STATUS_WAITING, OrderStage::STATUS_IN_PROGRESS])
             ->whereIn('work_center_id', $centerIds)
             ->whereHas('order', fn (Builder $query) => $query->where('tenant_id', $tenant->id))
-            ->get(['work_center_id', 'order_id', 'planned_minutes']);
+            ->get();
 
-        $minutes = ['remaining' => [], 'queue' => [], 'stages' => []];
+        $minutes = ['remaining' => [], 'queue' => [], 'stages' => [], 'list' => []];
 
         foreach ($stages as $stage) {
             $status = $stage->order?->status;
@@ -172,14 +177,29 @@ class WorkCenterLoadService
             $centerId = (int) $stage->work_center_id;
             $value = max(0, (int) $stage->planned_minutes);
 
-            if (! $status->is_final) {
-                $minutes['stages'][$centerId] = ($minutes['stages'][$centerId] ?? 0) + 1;
-            }
-
             if ($status->counts_for_load) {
                 $minutes['remaining'][$centerId] = ($minutes['remaining'][$centerId] ?? 0) + $value;
+                $minutes['stages'][$centerId] = ($minutes['stages'][$centerId] ?? 0) + 1;
+                $minutes['list'][$centerId][] = [
+                    'order_id' => $stage->order_id,
+                    'order_number' => (string) $stage->order?->number,
+                    'order_due_date' => $stage->order?->due_date?->toDateString(),
+                    'item_name' => $stage->item?->product?->name,
+                    'name' => $stage->name,
+                    'status' => $stage->status,
+                    'planned_minutes' => $value,
+                ];
             } elseif ($status->in_queue) {
                 $minutes['queue'][$centerId] = ($minutes['queue'][$centerId] ?? 0) + $value;
+                $minutes['list'][$centerId][] = [
+                    'order_id' => $stage->order_id,
+                    'order_number' => (string) $stage->order?->number,
+                    'order_due_date' => $stage->order?->due_date?->toDateString(),
+                    'item_name' => $stage->item?->product?->name,
+                    'name' => $stage->name,
+                    'status' => $stage->status,
+                    'planned_minutes' => $value,
+                ];
             }
         }
 
@@ -233,7 +253,10 @@ class WorkCenterLoadService
             [
                 'name' => (string) $center['name'],
                 'percent' => (int) $center['load_percent'],
-                'queue_date' => (string) ($center['queue_until'] ?? '—'),
+                'horizon' => $this->settings->loadHorizonDays($tenant),
+                'queue_date' => $center['queue_until'] !== null
+                    ? Carbon::parse($center['queue_until'])->translatedFormat('j F')
+                    : '—',
             ],
             dedupKey: 'workcenter.overload:'.$center['id'].':'.$date,
             url: route('workshop.index'),

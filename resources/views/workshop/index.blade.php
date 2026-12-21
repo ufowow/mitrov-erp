@@ -11,6 +11,7 @@
         $barColors = ['ok' => 'bg-status-success', 'warning' => 'bg-status-warning', 'danger' => 'bg-status-danger'];
         $textColors = ['ok' => 'text-status-success', 'warning' => 'text-status-warning', 'danger' => 'text-status-danger'];
         $hours = fn (int $minutes) => rtrim(rtrim(number_format($minutes / 60, 1, ',', ' '), '0'), ',');
+        $labels = App\Models\OrderStage::statusLabels();
     @endphp
 
     <div class="py-12">
@@ -24,11 +25,19 @@
                         </p>
                     </div>
 
-                    <a href="{{ route('stages.index') }}"
-                       class="whitespace-nowrap text-sm font-medium text-brand-orange underline hover:text-ink">
-                        {{ __('Открыть производство') }}
-                    </a>
+                    @can('stages.view')
+                        <a href="{{ route('stages.index') }}"
+                           class="whitespace-nowrap text-sm font-medium text-brand-orange underline hover:text-ink">
+                            {{ __('Открыть производство') }}
+                        </a>
+                    @endcan
                 </div>
+
+                @if ($withoutNorm > 0)
+                    <p class="mt-4 text-sm text-status-warning">
+                        {{ trans_choice('У :count этапа не задана норма времени|У :count этапов не задана норма времени|У :count этапов не задана норма времени', $withoutNorm) }}
+                    </p>
+                @endif
 
                 @if ($centers->isEmpty())
                     <p class="mt-4 text-sm text-ink-secondary">
@@ -83,12 +92,39 @@
                                     </div>
                                 @endif
 
-                                @if ($center['stages_count'] === 0)
+                                @if ($center['remaining_minutes'] === 0)
                                     <p class="mt-3 text-sm text-status-success">{{ __('Свободен') }}</p>
-                                @else
+                                @elseif ($center['stages_count'] > 0)
                                     <p class="mt-3 text-xs text-ink-secondary">
                                         {{ trans_choice(':count этап в работе|:count этапа в работе|:count этапов в работе', $center['stages_count']) }}
                                     </p>
+                                @endif
+
+                                @if (count($center['stages']) > 0)
+                                    {{-- Очередь этапов центра (спека §5.2): по сроку заказа --}}
+                                    <details class="mt-2">
+                                        <summary class="cursor-pointer text-xs text-ink-secondary hover:text-ink">
+                                            {{ trans_choice(':count открытый этап|:count открытых этапа|:count открытых этапов', count($center['stages'])) }}
+                                        </summary>
+
+                                        <ul class="mt-2 space-y-1">
+                                            @foreach ($center['stages'] as $stage)
+                                                <li class="text-xs text-ink-secondary">
+                                                    <a href="{{ route('orders.show', $stage['order_id']) }}" class="text-brand-orange hover:underline">
+                                                        {{ __('Заказ :number', ['number' => $stage['order_number']]) }}
+                                                    </a>
+
+                                                    @if ($stage['item_name'])
+                                                        <span class="mx-1">·</span>{{ $stage['item_name'] }}
+                                                    @endif
+
+                                                    <span class="mx-1">·</span>{{ $stage['name'] }}
+                                                    <span class="mx-1">·</span>{{ $labels[$stage['status']] ?? $stage['status'] }}
+                                                    <span class="mx-1">·</span>{{ __('план :minutes мин', ['minutes' => $stage['planned_minutes']]) }}
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </details>
                                 @endif
                             </div>
                         @endforeach

@@ -8,6 +8,7 @@ use App\Models\NotificationPref;
 use App\Services\NotificationPrefsService;
 use App\Services\NotificationService;
 use App\Services\Telegram\MessageRenderer;
+use App\Services\Telegram\TelegramTransport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
@@ -37,7 +38,7 @@ class NotificationServiceTest extends TestCase
         parent::setUp();
 
         $this->transport = new FakeTelegramTransport;
-        $this->app->instance(\App\Services\Telegram\TelegramTransport::class, $this->transport);
+        $this->app->instance(TelegramTransport::class, $this->transport);
     }
 
     private function service(): NotificationService
@@ -74,7 +75,7 @@ class NotificationServiceTest extends TestCase
         $this->memberWithRole($tenant, ['orders.view' => 'all']);
 
         // With the chat but without the right of this event — does not.
-        $stranger = $this->memberWithRole($tenant, ['tasks.view' => 'own']);
+        $stranger = $this->memberWithRole($tenant, ['stages.view' => 'own']);
         $stranger->update(['telegram_chat_id' => '300']);
 
         $created = $this->service()->notify($tenant, 'order.created', ['number' => '000001']);
@@ -239,7 +240,7 @@ class NotificationServiceTest extends TestCase
         [$owner, $tenant] = $this->createWorkspace();
         $owner->update(['telegram_chat_id' => '100']);
 
-        $this->assertSame(0, $this->service()->notify($tenant, 'task.changed', []));
+        $this->assertSame(0, $this->service()->notify($tenant, 'unknown.event', []));
     }
 
     public function test_message_uses_the_terminology_of_the_workspace(): void

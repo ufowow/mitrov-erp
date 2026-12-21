@@ -124,11 +124,6 @@
                     </form>
 
                     <div class="flex flex-wrap items-center gap-2">
-                        {{-- Экран заданий требует tasks.view: без права ссылка вела на 403 --}}
-                        @if (Auth::user()?->can('tasks.view'))
-                            <a href="{{ route('tasks.index') }}" class="{{ $linkButtonClass }}">{{ __('Задания') }}</a>
-                        @endif
-
                         @if ($canCreate)
                             <x-primary-button type="button" x-show="! creating" @click="creating = true">
                                 {{ __('Новый') }} {{ mb_lcfirst($orderTerm) }}

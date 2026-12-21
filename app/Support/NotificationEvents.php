@@ -8,8 +8,8 @@ use App\Models\NotificationPref;
  * Catalog of the notification events (spec §15.2): for every event — the
  * rights that define the recipients (any of them), the default subscription
  * mode and the financial flag. The MVP list is smaller than the catalog:
- * `task.changed`, `order.unpaid_after_shipment`, `digest.weekly` are
- * postponed (see DECISIONS).
+ * `order.unpaid_after_shipment`, `digest.weekly` are postponed
+ * (see DECISIONS).
  */
 class NotificationEvents
 {
@@ -28,8 +28,6 @@ class NotificationEvents
     public const STOCK_SHORTAGE_FOR_ORDER = 'stock.shortage_for_order';
 
     public const STOCK_WRITEOFF_SHORTAGE = 'stock.writeoff_shortage';
-
-    public const TASK_ASSIGNED = 'task.assigned';
 
     // The stage events (stage 10, design §7): the personal recipients — the
     // members of the center (the ready stage, the reopen mark) and the
@@ -94,13 +92,6 @@ class NotificationEvents
             self::STOCK_WRITEOFF_SHORTAGE => [
                 'label' => 'Не хватило при списании',
                 'permissions' => ['stock.receive', 'orders.view'],
-                'mode' => NotificationPref::MODE_INSTANT,
-                'financial' => false,
-            ],
-            // The assignee of the task (the 'own' scope of tasks.view).
-            self::TASK_ASSIGNED => [
-                'label' => 'Назначено задание',
-                'permissions' => ['tasks.view'],
                 'mode' => NotificationPref::MODE_INSTANT,
                 'financial' => false,
             ],

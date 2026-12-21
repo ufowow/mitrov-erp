@@ -26,8 +26,6 @@ return [
 
     'stock.writeoff_shortage' => "<b>Не хватило при списании — :term №:number</b>\n:name: не хватило :qty :unit",
 
-    'task.assigned' => "<b>Новое задание</b>\n:title (:term №:number)",
-
     // События этапов (этап 10, дизайн §7): «stage.ready» — участникам
     // участка, «stage.assigned» и «stage.changed» — исполнителю.
     'stage.ready' => "<b>Новый этап «:name» на участке «:center»</b>\n:term №:number",

@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Orders;
 
-use App\Models\Task;
-use App\Services\RoleService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesOrders;
 use Tests\Concerns\CreatesWorkspace;
@@ -135,25 +133,5 @@ class OrderVisibilityTest extends TestCase
         $this->assertFalse($row['is_low_margin']);
         $this->assertArrayHasKey('margin', $row);
         $this->assertArrayHasKey('current_margin', $row);
-    }
-
-    public function test_take_without_tasks_take_is_forbidden(): void
-    {
-        [$owner, $tenant] = $this->createWorkspace();
-        [$product] = $this->createPricedProduct($tenant);
-        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
-
-        // A role with the visibility but without the right to take.
-        $role = app(RoleService::class)->create($tenant, 'Наблюдатель', ['tasks.view' => 'own', 'orders.view' => 'own']);
-        $observer = $this->addMember($tenant, $role);
-
-        $task = $this->actAsMember($owner, $tenant)
-            ->postJson('/tasks', ['order_id' => $order->id, 'title' => 'Проверить'])
-            ->assertCreated()
-            ->json('data.id');
-
-        $this->actAsMember($observer, $tenant)->postJson("/tasks/{$task}/take")->assertForbidden();
-
-        $this->assertSame('todo', Task::query()->sole()->status);
     }
 }

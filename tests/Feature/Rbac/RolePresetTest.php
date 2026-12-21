@@ -51,7 +51,7 @@ class RolePresetTest extends TestCase
             array_fill_keys(PermissionCatalog::codes(), 'all'),
             $ownerRole->permissions(),
         );
-        $this->assertCount(37, $ownerRole->rolePermissions);
+        $this->assertCount(33, $ownerRole->rolePermissions);
     }
 
     public function test_worker_preset_uses_own_scope(): void
@@ -63,10 +63,7 @@ class RolePresetTest extends TestCase
         $this->assertEqualsCanonicalizing([
             'orders.view' => 'own',
             'orders.change_status' => 'own',
-            'tasks.view' => 'own',
-            'tasks.take' => 'own',
-            'tasks.complete' => 'own',
-            // Производство (этап 10); tasks.* уходят в T9
+            // Производство (этап 10)
             'stages.view' => 'own',
             'stages.take' => 'own',
             'stages.complete' => 'own',
@@ -83,7 +80,7 @@ class RolePresetTest extends TestCase
         $permissions = $manager->permissions();
 
         $this->assertSame('all', $permissions['orders.view']);
-        $this->assertSame('all', $permissions['tasks.assign']);
+        $this->assertSame('all', $permissions['stages.assign']);
         $this->assertSame('all', $permissions['documents.send']);
         $this->assertArrayNotHasKey('finance.view_cost', $permissions);
         $this->assertArrayNotHasKey('finance.view_profit', $permissions);

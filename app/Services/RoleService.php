@@ -33,7 +33,6 @@ class RoleService
                 'orders.edit' => 'all',
                 'orders.delete' => 'all',
                 'orders.change_status' => 'all',
-                'tasks.assign' => 'all',
                 'clients.view' => 'all',
                 'clients.edit' => 'all',
                 'products.view' => 'all',
@@ -53,10 +52,7 @@ class RoleService
             ['name' => 'Исполнитель', 'is_owner' => false, 'permissions' => [
                 'orders.view' => 'own',
                 'orders.change_status' => 'own',
-                'tasks.view' => 'own',
-                'tasks.take' => 'own',
-                'tasks.complete' => 'own',
-                // Производство (этап 10); tasks.* остаются до демонтажа (T9)
+                // Производство (этап 10)
                 'stages.view' => 'own',
                 'stages.take' => 'own',
                 'stages.complete' => 'own',

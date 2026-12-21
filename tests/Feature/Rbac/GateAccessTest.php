@@ -37,7 +37,7 @@ class GateAccessTest extends TestCase
         $gate = $this->gateFor($member, $tenant);
 
         $this->assertTrue($gate->allows('orders.view'));
-        $this->assertTrue($gate->allows('tasks.assign'));
+        $this->assertTrue($gate->allows('stages.assign'));
     }
 
     public function test_scope_own_allows_only_own_records(): void
@@ -70,9 +70,9 @@ class GateAccessTest extends TestCase
 
         $gate = $this->gateFor($member, $tenant);
 
-        $this->assertTrue($gate->allows('tasks.take', [$this->record(['assignee_id' => $member->id])]));
-        $this->assertTrue($gate->allows('tasks.take', [$this->record(['user_id' => $member->id])]));
-        $this->assertFalse($gate->allows('tasks.take', [$this->record(['assignee_id' => 999999])]));
+        $this->assertTrue($gate->allows('orders.change_status', [$this->record(['assignee_id' => $member->id])]));
+        $this->assertTrue($gate->allows('orders.change_status', [$this->record(['user_id' => $member->id])]));
+        $this->assertFalse($gate->allows('orders.change_status', [$this->record(['assignee_id' => 999999])]));
     }
 
     public function test_member_without_role_has_no_permissions(): void
@@ -124,7 +124,7 @@ class GateAccessTest extends TestCase
     }
 
     /**
-     * Stand-in for a future business record (order, task, document).
+     * Stand-in for a future business record (order, stage, document).
      */
     private function record(array $attributes): Model
     {

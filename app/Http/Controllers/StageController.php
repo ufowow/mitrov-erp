@@ -25,7 +25,7 @@ use Illuminate\View\View;
  * The lifecycle actions of a stage (stage 10, design §3) and the screens:
  * the board by the work centers (§6, criterion 10) and «Мои задания»
  * (criterion 11). The 'own' scope of stages.view filters the board here —
- * like the lists of orders and tasks.
+ * like the list of orders.
  */
 class StageController extends Controller
 {

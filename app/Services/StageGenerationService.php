@@ -204,7 +204,7 @@ class StageGenerationService
 
     /**
      * The workspace of the stage comes through the order (design §1): the
-     * stages have no tenant of their own, like the tasks.
+     * stages have no tenant of their own.
      */
     protected function tenantId(OrderItem $item): int
     {

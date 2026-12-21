@@ -16,7 +16,6 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\StageController;
 use App\Http\Controllers\StockController;
-use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TelegramLinkController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\Tenant\EmployeeController;
@@ -250,17 +249,6 @@ Route::middleware('auth')->group(function () {
     // whole report requires finance.reports (spec §6.3), 403 without it.
     Route::get('/reports', [ReportController::class, 'index'])
         ->middleware('can:finance.reports')->name('reports.index');
-
-    // Tasks of executors: take and complete (spec §8.1, §6.3). The list is not
-    // gated by `can:` — the 'own' scope filters it in the controller.
-    Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
-    Route::post('/tasks', [TaskController::class, 'store'])
-        ->middleware('can:tasks.assign')->name('tasks.store');
-    Route::post('/tasks/{task}/take', [TaskController::class, 'take'])->name('tasks.take');
-    Route::post('/tasks/{task}/complete', [TaskController::class, 'complete'])
-        ->middleware('can:tasks.complete,task')->name('tasks.complete');
-    Route::post('/tasks/{task}/assign', [TaskController::class, 'assign'])
-        ->middleware('can:tasks.assign')->name('tasks.assign');
 
     // Stages of the orders (stage 10, design §3): the lifecycle actions. The
     // board is not gated by `can:` at the route level beyond stages.view — the

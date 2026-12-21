@@ -26,10 +26,6 @@ class PermissionCatalogTest extends TestCase
             'orders.delete' => false,
             'orders.change_status' => true,
             'orders.edit_fact' => false,
-            'tasks.view' => true,
-            'tasks.take' => true,
-            'tasks.complete' => true,
-            'tasks.assign' => false,
             'stages.view' => true,
             'stages.take' => true,
             'stages.complete' => true,
@@ -64,7 +60,7 @@ class PermissionCatalogTest extends TestCase
     {
         $this->seed(PermissionSeeder::class);
 
-        $this->assertSame(37, Permission::query()->count());
+        $this->assertSame(33, Permission::query()->count());
 
         $catalog = Permission::query()->pluck('supports_own_scope', 'code')->all();
 
@@ -83,7 +79,18 @@ class PermissionCatalogTest extends TestCase
         $this->seed(PermissionSeeder::class);
         $this->seed(PermissionSeeder::class);
 
-        $this->assertSame(37, Permission::query()->count());
+        $this->assertSame(33, Permission::query()->count());
+    }
+
+    public function test_the_obsolete_tasks_module_is_gone(): void
+    {
+        // Дополнение №2 §2.4: права `tasks.*` устарели — их роль выполняют этапы.
+        $this->assertSame(
+            [],
+            array_filter(PermissionCatalog::codes(), fn (string $code) => str_starts_with($code, 'tasks.')),
+        );
+
+        $this->assertArrayNotHasKey('tasks', PermissionCatalog::modules());
     }
 
     public function test_catalog_supports_own_scope_only_where_spec_allows(): void
@@ -91,7 +98,7 @@ class PermissionCatalogTest extends TestCase
         $ownCodes = array_keys(array_filter($this->expected()));
 
         $this->assertSame(
-            ['orders.view', 'orders.edit', 'orders.change_status', 'tasks.view', 'tasks.take', 'tasks.complete', 'stages.view', 'stages.take', 'stages.complete', 'documents.view'],
+            ['orders.view', 'orders.edit', 'orders.change_status', 'stages.view', 'stages.take', 'stages.complete', 'documents.view'],
             $ownCodes,
         );
 

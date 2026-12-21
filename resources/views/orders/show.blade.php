@@ -6,7 +6,6 @@
     $orderTerm = term('order', 'Заказ');
     $overdue = $order['due_date'] !== null && $order['due_date'] < $today;
     $selectClass = 'block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm';
-    $taskStatuses = ['todo' => 'Ожидает', 'in_progress' => 'В работе', 'done' => 'Готово'];
     // Количество как на складе: 2.500 → «2,5», 4.000 → «4».
     $qty = fn ($value) => rtrim(rtrim(number_format((float) $value, 3, ',', ' '), '0'), ',');
 @endphp
@@ -276,7 +275,7 @@
                 @endif
             </div>
 
-            {{-- Производство (этап 10, дизайн §6): цепочки этапов позиций; блок «Задания» остаётся до его демонтажа --}}
+            {{-- Производство (этап 10, дизайн §6): цепочки этапов позиций --}}
             @if ($canStages && count($stageChains) > 0)
                 @php
                     $stageLabels = App\Models\OrderStage::statusLabels();
@@ -330,66 +329,6 @@
                     @endforeach
                 </div>
             @endif
-
-            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
-                <h3 class="font-semibold text-lg text-ink">{{ __('Задания') }}</h3>
-
-                @if ($canAssign)
-                    <form method="POST" action="{{ route('tasks.store') }}" class="mt-3 flex flex-wrap items-end gap-3">
-                        @csrf
-                        <input type="hidden" name="order_id" value="{{ $order['id'] }}">
-
-                        <div class="grow max-w-md">
-                            <x-input-label for="task-title" :value="__('Новое задание')" />
-                            <x-text-input id="task-title" name="title" class="block mt-1 w-full" required
-                                          placeholder="{{ __('Например: покраска каркаса') }}" />
-                            <x-input-error :messages="$errors->get('title')" class="mt-2" />
-                        </div>
-
-                        <x-primary-button class="mb-0.5">{{ __('Добавить') }}</x-primary-button>
-                    </form>
-                @endif
-
-                @if (empty($tasks))
-                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Заданий пока нет') }}</p>
-                @else
-                    <ul class="mt-4 space-y-2">
-                        @foreach ($tasks as $task)
-                            <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
-                                <div class="min-w-0">
-                                    <div class="font-medium text-ink">{{ $task['title'] }}</div>
-                                    <div class="mt-0.5 text-xs text-ink-secondary">
-                                        {{ $taskStatuses[$task['status']] ?? $task['status'] }}
-                                        @if ($task['assignee_name'])
-                                            <span class="mx-1">·</span>{{ $task['assignee_name'] }}
-                                        @else
-                                            <span class="mx-1">·</span>{{ __('свободно') }}
-                                        @endif
-                                    </div>
-                                </div>
-
-                                <div class="flex flex-wrap items-center gap-2">
-                                    @if ($scopeTake !== null && $task['status'] === 'todo'
-                                        && ($task['assignee_id'] === null || $task['assignee_id'] === $userId || $scopeTake === 'all'))
-                                        <form method="POST" action="{{ route('tasks.take', $task['id']) }}">
-                                            @csrf
-                                            <x-secondary-button type="submit">{{ __('Взять') }}</x-secondary-button>
-                                        </form>
-                                    @endif
-
-                                    @if ($scopeComplete !== null && $task['status'] === 'in_progress'
-                                        && ($task['assignee_id'] === $userId || $scopeComplete === 'all'))
-                                        <form method="POST" action="{{ route('tasks.complete', $task['id']) }}">
-                                            @csrf
-                                            <x-primary-button>{{ __('Завершить') }}</x-primary-button>
-                                        </form>
-                                    @endif
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </div>
 
             {{-- Блок «Закупка» (этап 16): потребность минус склад, заявка на закупку --}}
             @if ($canGenerate || $canViewDocuments)

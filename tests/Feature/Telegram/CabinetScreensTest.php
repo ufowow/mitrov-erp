@@ -223,7 +223,7 @@ class CabinetScreensTest extends TestCase
     {
         [$owner, $tenant] = $this->createWorkspace();
 
-        $response = $this->actAsMember($owner, $tenant)->get('/tasks')->assertOk();
+        $response = $this->actAsMember($owner, $tenant)->get('/orders')->assertOk();
 
         // Two links to the cabinet (the mobile dropdown and the desktop topbar
         // dropdown) — the sidebar copy was removed with the profile block

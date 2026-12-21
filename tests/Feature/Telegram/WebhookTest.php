@@ -4,7 +4,6 @@ namespace Tests\Feature\Telegram;
 
 use App\Models\Material;
 use App\Services\OrderService;
-use App\Services\TaskService;
 use App\Services\Telegram\TelegramLinkService;
 use App\Services\Telegram\TelegramTransport;
 use App\Services\Telegram\TelegramTransportException;
@@ -130,7 +129,7 @@ class WebhookTest extends TestCase
         $this->assertStringContainsString('Команды:', $this->transport->to('777')[0]);
     }
 
-    public function test_today_lists_the_orders_due_today_and_the_tasks(): void
+    public function test_today_lists_the_orders_due_today(): void
     {
         [$owner, $tenant] = $this->createWorkspace();
         $owner->update(['telegram_chat_id' => '777']);
@@ -145,8 +144,6 @@ class WebhookTest extends TestCase
         ]);
         app(OrderService::class)->update($order, ['assignee_id' => $owner->id], $owner);
 
-        app(TaskService::class)->create($order, 'Позвонить Иванову', $owner, $owner);
-
         $this->postJson('/telegram/webhook', ['message' => $this->message('/today')], [
             'X-Telegram-Bot-Api-Secret-Token' => 'test-secret',
         ])->assertOk();
@@ -155,7 +152,6 @@ class WebhookTest extends TestCase
 
         $this->assertStringContainsString('Срок сегодня', $text);
         $this->assertStringContainsString('№'.$order->number, $text);
-        $this->assertStringContainsString('Позвонить Иванову', $text);
 
         Carbon::setTestNow();
     }

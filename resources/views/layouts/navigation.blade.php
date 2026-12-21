@@ -4,9 +4,6 @@
     $navItems = [
         ['key' => 'home', 'label' => 'Главная', 'href' => route('dashboard'), 'active' => request()->routeIs('dashboard')],
         ['key' => 'orders', 'label' => term('order', 'Заказы'), 'href' => route('orders.index'), 'active' => request()->routeIs('orders.index') || request()->routeIs('orders.show')],
-        // Задания — только с правом просмотра: у Менеджера из пресета его нет,
-        // пункт вёл на 403 (фидбек п. 6); задания остаются доступны с экрана заказов.
-        ...(Auth::user()?->can('tasks.view') ? [['key' => 'tasks', 'label' => 'Задания', 'href' => route('tasks.index'), 'active' => request()->routeIs('tasks.index')]] : []),
         // Производство (этап 10): доска этапов — только с правом stages.view.
         ...(Auth::user()?->can('stages.view') ? [['key' => 'stages', 'label' => 'Производство', 'href' => route('stages.index'), 'active' => request()->routeIs('stages.index')]] : []),
         // Цех (этап 10): загрузка участков — с правом capacity.view.

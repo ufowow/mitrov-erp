@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\PresentsOrders;
 use App\Http\Controllers\Concerns\PresentsStages;
-use App\Http\Controllers\Concerns\PresentsTasks;
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
 use App\Http\Controllers\Concerns\SearchesLists;
 use App\Models\Client;
@@ -17,7 +16,6 @@ use App\Models\OrderStage;
 use App\Models\OrderStatus;
 use App\Models\Permission;
 use App\Models\Product;
-use App\Models\Task;
 use App\Models\Tenant;
 use App\Services\OrderService;
 use App\Services\PurchaseNeedService;
@@ -43,7 +41,7 @@ use Illuminate\View\View;
  */
 class OrderController extends Controller
 {
-    use PresentsOrders, PresentsStages, PresentsTasks, ResolvesWorkspace, SearchesLists;
+    use PresentsOrders, PresentsStages, ResolvesWorkspace, SearchesLists;
 
     public function __construct(
         protected TenantContext $context,
@@ -114,7 +112,7 @@ class OrderController extends Controller
     {
         $this->requireTenant();
 
-        $order = $order->load(['status', 'client', 'items.product', 'tasks.assignee']);
+        $order = $order->load(['status', 'client', 'items.product']);
 
         if (! $request->wantsJson()) {
             return view('orders.show', $this->cardView($order, $request->user()));
@@ -380,8 +378,8 @@ class OrderController extends Controller
     }
 
     /**
-     * Data of the order card: the presented order, its tasks and the rights
-     * of the user over the blocks of the card.
+     * Data of the order card: the presented order and the rights of the user
+     * over the blocks of the card.
      *
      * @return array<string, mixed>
      */
@@ -405,9 +403,8 @@ class OrderController extends Controller
             'clientName' => $order->client?->name,
             // The object of service of the card (spec §4.3): «Автомобиль: Toyota Camry».
             'assetTitle' => $order->asset?->title,
-            'tasks' => $order->tasks->map(fn (Task $task) => $this->presentTask($task))->all(),
             // Производство (этап 10): цепочки этапов позиций и плашка этапов
-            // без нормы; блок стоит над «Заданиями» до их демонтажа (T9).
+            // без нормы.
             'stageChains' => $this->stageChains($order, $user, $stages),
             'stagesWithoutNorm' => $stages->where('planned_minutes', 0)->count(),
             'canStages' => $canStages,
@@ -416,9 +413,6 @@ class OrderController extends Controller
             'canEdit' => (bool) $user?->can('orders.edit', $order),
             'canDelete' => (bool) $user?->can('orders.delete'),
             'canChangeStatus' => (bool) $user?->can('orders.change_status', $order),
-            'canAssign' => (bool) $user?->can('tasks.assign'),
-            'scopeTake' => $user?->scopeFor('tasks.take'),
-            'scopeComplete' => $user?->scopeFor('tasks.complete'),
             'canPrices' => $this->seesOrderPrices($user),
             // The cost block and the warning of the current margin follow the
             // finance rights (addendum №1 §2.3, §2.5).
@@ -427,7 +421,6 @@ class OrderController extends Controller
             'currentMarginLow' => $user?->profitVisible() && ! $hasFact && $this->orders->isCurrentMarginLow($order),
             // The plan is recalculable only until the write-off (spec §5 rule 1).
             'canRecalcPlan' => (bool) $user?->can('orders.edit', $order) && ! $hasFact,
-            'userId' => $user?->getAuthIdentifier(),
             // The block «Документы» of the card (spec §8.1, §8.5): generated
             // documents (the act of the «Отгружен» trigger lands here too) and
             // the templates for the generation form.

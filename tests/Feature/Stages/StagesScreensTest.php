@@ -268,9 +268,7 @@ class StagesScreensTest extends TestCase
             ->assertSee('план 60 мин')
             ->assertSee('план 20 мин')
             ->assertSee('Ожидает')
-            ->assertSee('Взять')
-            // The block «Задания» lives until its demolition (T9).
-            ->assertSee('Задания');
+            ->assertSee('Взять');
 
         // The chain follows the routing order of the position (§2).
         $this->actAsMember($owner, $tenant)
@@ -312,7 +310,6 @@ class StagesScreensTest extends TestCase
         $this->actAsMember($observer, $tenant)
             ->get("/orders/{$order->id}")
             ->assertOk()
-            ->assertSee('Задания')
             ->assertDontSee('Производство');
     }
 

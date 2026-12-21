@@ -16,6 +16,8 @@
         ['key' => 'documents', 'label' => 'Документы', 'href' => route('documents.index'), 'active' => request()->routeIs('documents.*')],
         ['key' => 'team', 'label' => 'Сотрудники', 'href' => route('employees.index'), 'active' => request()->routeIs('employees.index')],
         ['key' => 'roles', 'label' => 'Роли', 'href' => route('roles.index'), 'active' => request()->routeIs('roles.index')],
+        // Участки цеха (этап 10): пункт виден только с правом workcenters.manage.
+        ...(Auth::user()?->can('workcenters.manage') ? [['key' => 'work-centers', 'label' => 'Участки', 'href' => route('workcenters.index'), 'active' => request()->routeIs('workcenters.*')]] : []),
         // Настройки мастерской (спека §8.7): пункт виден только с правом settings.manage.
         ...(Auth::user()?->can('settings.manage') ? [['key' => 'settings', 'label' => 'Настройки', 'href' => route('settings.edit'), 'active' => request()->routeIs('settings.*')]] : []),
     ];

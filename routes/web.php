@@ -22,6 +22,7 @@ use App\Http\Controllers\Tenant\EmployeeController;
 use App\Http\Controllers\Tenant\InvitationController;
 use App\Http\Controllers\Tenant\RoleController;
 use App\Http\Controllers\Tenant\TenantController;
+use App\Http\Controllers\WorkCenterController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -145,6 +146,17 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:operations.edit')->name('operations.update');
     Route::delete('/operations/{operation}', [OperationController::class, 'destroy'])
         ->middleware('can:operations.edit')->name('operations.destroy');
+
+    // Work centers of the workshop (stage 10, design §6): the settings screen
+    // — the whole group needs workcenters.manage.
+    Route::middleware('can:workcenters.manage')->group(function (): void {
+        Route::get('/work-centers', [WorkCenterController::class, 'index'])->name('workcenters.index');
+        Route::post('/work-centers', [WorkCenterController::class, 'store'])->name('workcenters.store');
+        Route::patch('/work-centers/{workCenter}', [WorkCenterController::class, 'update'])->name('workcenters.update');
+        Route::delete('/work-centers/{workCenter}', [WorkCenterController::class, 'destroy'])->name('workcenters.destroy');
+        Route::post('/work-centers/{workCenter}/members', [WorkCenterController::class, 'syncMembers'])
+            ->name('workcenters.members');
+    });
 
     // Products and services with the tech card (spec §4.2, §8.2).
     Route::post('/products/calculate', [ProductController::class, 'calculate'])

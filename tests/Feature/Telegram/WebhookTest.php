@@ -3,12 +3,17 @@
 namespace Tests\Feature\Telegram;
 
 use App\Models\Material;
-use App\Models\Order;
+use App\Services\OrderService;
+use App\Services\TaskService;
+use App\Services\Telegram\TelegramLinkService;
 use App\Services\Telegram\TelegramTransport;
+use App\Services\Telegram\TelegramTransportException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Testing\TestResponse;
 use Tests\Concerns\CreatesOrders;
+use Tests\Concerns\CreatesStages;
 use Tests\Concerns\CreatesWorkspace;
 use Tests\Support\FakeTelegramTransport;
 use Tests\TestCase;
@@ -20,7 +25,7 @@ use Tests\TestCase;
  */
 class WebhookTest extends TestCase
 {
-    use CreatesOrders, CreatesWorkspace, RefreshDatabase;
+    use CreatesOrders, CreatesStages, CreatesWorkspace, RefreshDatabase;
 
     protected FakeTelegramTransport $transport;
 
@@ -36,7 +41,7 @@ class WebhookTest extends TestCase
     }
 
     /** POST of one Telegram update. */
-    private function webhook(array $message): \Illuminate\Testing\TestResponse
+    private function webhook(array $message): TestResponse
     {
         return $this->postJson('/telegram/webhook', ['update_id' => 1, 'message' => $message]);
     }
@@ -83,7 +88,7 @@ class WebhookTest extends TestCase
     {
         [$owner] = $this->createWorkspace();
 
-        $service = app(\App\Services\Telegram\TelegramLinkService::class);
+        $service = app(TelegramLinkService::class);
         $token = $service->issueToken($owner);
 
         $this->postJson('/telegram/webhook', ['message' => $this->message('/start '.$token)], [
@@ -138,9 +143,9 @@ class WebhookTest extends TestCase
         $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], [
             'due_date' => '2026-12-11',
         ]);
-        app(\App\Services\OrderService::class)->update($order, ['assignee_id' => $owner->id], $owner);
+        app(OrderService::class)->update($order, ['assignee_id' => $owner->id], $owner);
 
-        app(\App\Services\TaskService::class)->create($order, 'Позвонить Иванову', $owner, $owner);
+        app(TaskService::class)->create($order, 'Позвонить Иванову', $owner, $owner);
 
         $this->postJson('/telegram/webhook', ['message' => $this->message('/today')], [
             'X-Telegram-Bot-Api-Secret-Token' => 'test-secret',
@@ -153,6 +158,43 @@ class WebhookTest extends TestCase
         $this->assertStringContainsString('Позвонить Иванову', $text);
 
         Carbon::setTestNow();
+    }
+
+    /** The stages of the day (stage 10, design §7): my ones and my centers'. */
+    public function test_today_lists_the_stages_of_the_user(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $owner->update(['telegram_chat_id' => '777']);
+        $this->setTenantContext($owner, $tenant);
+
+        $weldCenter = $this->center($tenant, 'Сварка');
+        $this->attachCenterMember($weldCenter, $owner);
+        $welding = $this->operation($tenant, $weldCenter, 'Сварка каркаса', 30);
+        $product = $this->product($tenant, [[$welding, 2]]);
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+        $weld = $order->items()->sole()->stages()->sole();
+
+        $this->assertNotNull($weld->work_center_id);
+
+        $this->postJson('/telegram/webhook', ['message' => $this->message('/today')], [
+            'X-Telegram-Bot-Api-Secret-Token' => 'test-secret',
+        ])->assertOk();
+
+        $text = $this->lastAnswer();
+
+        // The center: the product — with the qty of the position.
+        $this->assertStringContainsString('Этапы', $text);
+        $this->assertStringContainsString('Сварка', $text);
+        $this->assertStringContainsString('Стол × 1', $text);
+
+        // A stage of the foreign center stays out (own-scope of the bot §15.1.2).
+        $weld->update(['work_center_id' => $this->center($tenant, 'Подрядчик')->id]);
+
+        $this->postJson('/telegram/webhook', ['message' => $this->message('/today')], [
+            'X-Telegram-Bot-Api-Secret-Token' => 'test-secret',
+        ])->assertOk();
+
+        $this->assertStringNotContainsString('Подрядчик', $this->lastAnswer());
     }
 
     public function test_today_respects_the_own_scope(): void
@@ -242,7 +284,7 @@ class WebhookTest extends TestCase
         $owner->update(['telegram_chat_id' => '777']);
 
         // The transport is blocked by the user: 403 (§15.5.4).
-        $this->transport->nextError = new \App\Services\Telegram\TelegramTransportException('Forbidden', 403);
+        $this->transport->nextError = new TelegramTransportException('Forbidden', 403);
 
         $this->postJson('/telegram/webhook', ['message' => $this->message('/help')], [
             'X-Telegram-Bot-Api-Secret-Token' => 'test-secret',

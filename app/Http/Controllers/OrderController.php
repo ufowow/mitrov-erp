@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\PresentsOrders;
+use App\Http\Controllers\Concerns\PresentsStages;
 use App\Http\Controllers\Concerns\PresentsTasks;
 use App\Http\Controllers\Concerns\ResolvesWorkspace;
 use App\Http\Controllers\Concerns\SearchesLists;
@@ -11,6 +12,8 @@ use App\Models\CustomFieldDef;
 use App\Models\DocumentTemplate;
 use App\Models\Order;
 use App\Models\OrderCostFact;
+use App\Models\OrderItem;
+use App\Models\OrderStage;
 use App\Models\OrderStatus;
 use App\Models\Permission;
 use App\Models\Product;
@@ -40,7 +43,7 @@ use Illuminate\View\View;
  */
 class OrderController extends Controller
 {
-    use PresentsOrders, PresentsTasks, ResolvesWorkspace, SearchesLists;
+    use PresentsOrders, PresentsStages, PresentsTasks, ResolvesWorkspace, SearchesLists;
 
     public function __construct(
         protected TenantContext $context,
@@ -386,12 +389,31 @@ class OrderController extends Controller
     {
         $hasFact = $this->orders->hasFact($order);
 
+        // Производство (этап 10, дизайн §6): цепочки этапов позиций. Без
+        // права stages.view блока нет вовсе — как финансовые блоки.
+        $canStages = $user?->scopeFor('stages.view') !== null;
+        $stages = $canStages
+            ? OrderStage::query()
+                ->with(['workCenter.memberships', 'assignee'])
+                ->where('order_id', $order->id)
+                ->ordered()
+                ->get()
+            : collect();
+
         return [
             'order' => $this->presentOrder($order, $user),
             'clientName' => $order->client?->name,
             // The object of service of the card (spec §4.3): «Автомобиль: Toyota Camry».
             'assetTitle' => $order->asset?->title,
             'tasks' => $order->tasks->map(fn (Task $task) => $this->presentTask($task))->all(),
+            // Производство (этап 10): цепочки этапов позиций и плашка этапов
+            // без нормы; блок стоит над «Заданиями» до их демонтажа (T9).
+            'stageChains' => $this->stageChains($order, $user, $stages),
+            'stagesWithoutNorm' => $stages->where('planned_minutes', 0)->count(),
+            'canStages' => $canStages,
+            'stageMemberships' => (bool) $user?->can('stages.assign')
+                ? $this->requireTenant()->memberships()->with('user')->orderBy('id')->get()
+                : collect(),
             'statuses' => $order->tenant->orderStatuses()->orderBy('position')->get(),
             'canEdit' => (bool) $user?->can('orders.edit', $order),
             'canDelete' => (bool) $user?->can('orders.delete'),
@@ -432,6 +454,35 @@ class OrderController extends Controller
             // products.view: an executor sees the name as plain text.
             'canProducts' => $user?->scopeFor('products.view') !== null,
         ];
+    }
+
+    /**
+     * The chains of the stages by the positions (stage 10, design §6): the
+     * routing order of each position, only the positions that have stages —
+     * the positions without them leave the card as it is.
+     *
+     * @param  Collection<int, OrderStage>  $stages
+     * @return list<array<string, mixed>>
+     */
+    protected function stageChains(Order $order, ?Authenticatable $user, Collection $stages): array
+    {
+        if ($stages->isEmpty()) {
+            return [];
+        }
+
+        return $order->items
+            ->map(fn (OrderItem $item) => [
+                'item_id' => $item->id,
+                'item_name' => $item->product?->name,
+                'item_qty' => (float) $item->qty,
+                'stages' => $stages->where('order_item_id', $item->id)
+                    ->values()
+                    ->map(fn (OrderStage $stage) => $this->presentStage($stage, $user))
+                    ->all(),
+            ])
+            ->filter(fn (array $chain) => $chain['stages'] !== [])
+            ->values()
+            ->all();
     }
 
     /**

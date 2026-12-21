@@ -42,6 +42,8 @@ class OperationController extends Controller
         // Поиск по вхождению (фидбек п. 9).
         $search = $this->searchTerm($request);
         $operations = Operation::query()
+            // Имя участка в JSON (этап 10): участок и норма — не финансы.
+            ->with('workCenter')
             ->when($search !== null, fn (Builder $builder) => $this->applySearch($builder, 'name', $this->likePattern($search)))
             ->orderBy('name')
             ->get();
@@ -188,7 +190,20 @@ class OperationController extends Controller
             'note' => $operation->note,
             'is_active' => $operation->is_active,
             'is_system' => $operation->is_system,
+            // Участок и норма — не финансы: исполнителю этапов нужен план
+            // времени (этап 10); цену по-прежнему видят не все (spec §6.3).
+            'work_center_id' => $operation->work_center_id,
+            'minutes_per_unit' => $operation->minutes_per_unit,
         ];
+
+        // The name goes with the loaded relation only — the callers that need
+        // it eager-load the center (the index screen); without a center there
+        // is no name to show, the id stays the null it is.
+        $center = $operation->relationLoaded('workCenter') ? $operation->workCenter : null;
+
+        if ($center !== null) {
+            $data['work_center_name'] = $center->name;
+        }
 
         if ($user?->fieldsCostVisible()) {
             $data['price'] = $operation->price;

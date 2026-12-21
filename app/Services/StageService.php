@@ -248,6 +248,21 @@ class StageService
     }
 
     /**
+     * The strict rule for the lists («Мои задания», design §6, criterion 11):
+     * the free stage of the own center is offered only when the routing order
+     * lets it start — the same check the start itself makes. With the strict
+     * order off the rule is gone, the whole queue is startable.
+     */
+    public function previousClosed(OrderStage $stage): bool
+    {
+        if (! $this->settings->stagesStrictOrder($stage->order->tenant)) {
+            return true;
+        }
+
+        return $this->previousOpen($stage) === null;
+    }
+
+    /**
      * The stage before this one in the routing order that is not closed yet.
      */
     protected function previousOpen(OrderStage $stage): ?OrderStage

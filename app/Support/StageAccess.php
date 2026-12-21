@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Membership;
 use App\Models\OrderStage;
 use App\Models\User;
 
@@ -23,11 +24,21 @@ class StageAccess
     /** The user is a member of the work center of the stage. */
     public static function isMember(OrderStage $stage, User $user): bool
     {
+        if ($stage->work_center_id === null || $stage->workCenter === null) {
+            return false;
+        }
+
+        // The lists load the memberships of the centers once for all stages
+        // (the board): the pivot in memory spares a query per card.
+        if ($stage->workCenter->relationLoaded('memberships')) {
+            return $stage->workCenter->memberships
+                ->contains(fn (Membership $membership) => (int) $membership->user_id === (int) $user->getKey());
+        }
+
         // The center of a foreign workspace is invisible behind the tenant
         // scope: without the fallback the gate dies with 500 instead of 403.
-        return $stage->work_center_id !== null
-            && $stage->workCenter?->memberships()
-                ->where('memberships.user_id', $user->getKey())
-                ->exists() === true;
+        return $stage->workCenter->memberships()
+            ->where('memberships.user_id', $user->getKey())
+            ->exists();
     }
 }

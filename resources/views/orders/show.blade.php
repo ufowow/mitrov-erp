@@ -276,6 +276,61 @@
                 @endif
             </div>
 
+            {{-- Производство (этап 10, дизайн §6): цепочки этапов позиций; блок «Задания» остаётся до его демонтажа --}}
+            @if ($canStages && count($stageChains) > 0)
+                @php
+                    $stageLabels = App\Models\OrderStage::statusLabels();
+                    $stageBadges = App\Models\OrderStage::statusBadges();
+                @endphp
+                <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                    <h3 class="font-semibold text-lg text-ink">{{ __('Производство') }}</h3>
+
+                    @if ($stagesWithoutNorm > 0)
+                        <p class="mt-3 p-3 rounded-lg bg-status-warning/10 text-status-warning text-sm">
+                            {{ trans_choice('У :count этапа не задана норма времени|У :count этапов не задана норма времени|У :count этапов не задана норма времени', $stagesWithoutNorm) }}
+                        </p>
+                    @endif
+
+                    @foreach ($stageChains as $chain)
+                        <h4 class="mt-4 text-sm font-semibold text-ink-secondary">
+                            {{ __('Позиция') }}: {{ $chain['item_name'] }} × {{ $qty($chain['item_qty']) }}
+                        </h4>
+
+                        <ul class="mt-2 space-y-2">
+                            @foreach ($chain['stages'] as $stage)
+                                <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            @if ($stage['work_center_color'])
+                                                <span class="inline-block h-3 w-3 shrink-0 rounded-full" style="background-color: {{ $stage['work_center_color'] }}"></span>
+                                            @endif
+
+                                            <span class="font-medium text-ink">{{ $stage['name'] }}</span>
+
+                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium {{ $stageBadges[$stage['status']] ?? $stageBadges['waiting'] }}">
+                                                {{ $stageLabels[$stage['status']] ?? $stage['status'] }}
+                                            </span>
+                                        </div>
+
+                                        <div class="mt-1 text-xs text-ink-secondary">
+                                            {{ __('план :minutes мин', ['minutes' => $stage['planned_minutes']]) }}
+
+                                            @if ($stage['actual_minutes'] !== null)
+                                                <span class="mx-1">·</span>{{ __('факт :minutes мин', ['minutes' => $stage['actual_minutes']]) }}
+                                            @endif
+
+                                            <span class="mx-1">·</span>{{ $stage['assignee_name'] ?: __('свободно') }}
+                                        </div>
+                                    </div>
+
+                                    @include('stages._actions', ['stage' => $stage, 'memberships' => $stageMemberships])
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endforeach
+                </div>
+            @endif
+
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <h3 class="font-semibold text-lg text-ink">{{ __('Задания') }}</h3>
 

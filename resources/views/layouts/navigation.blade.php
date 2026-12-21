@@ -7,6 +7,10 @@
         // Задания — только с правом просмотра: у Менеджера из пресета его нет,
         // пункт вёл на 403 (фидбек п. 6); задания остаются доступны с экрана заказов.
         ...(Auth::user()?->can('tasks.view') ? [['key' => 'tasks', 'label' => 'Задания', 'href' => route('tasks.index'), 'active' => request()->routeIs('tasks.index')]] : []),
+        // Производство (этап 10): доска этапов — только с правом stages.view.
+        ...(Auth::user()?->can('stages.view') ? [['key' => 'stages', 'label' => 'Производство', 'href' => route('stages.index'), 'active' => request()->routeIs('stages.index')]] : []),
+        // «Мои задания» — own-исполнителям: назначенное им и свободные этапы их участков.
+        ...(Auth::user()?->scopeFor('stages.view') === \App\Models\Permission::SCOPE_OWN ? [['key' => 'stages-my', 'label' => 'Мои задания', 'href' => route('stages.my'), 'active' => request()->routeIs('stages.my')]] : []),
         ['key' => 'clients', 'label' => 'Клиенты', 'href' => route('clients.index'), 'active' => request()->routeIs('clients.index')],
         ['key' => 'products', 'label' => term('product', 'Изделия'), 'href' => route('products.index'), 'active' => request()->routeIs('products.index')],
         ['key' => 'stock', 'label' => 'Склад', 'href' => route('stock.index'), 'active' => request()->routeIs('stock.index') || request()->routeIs('materials.index')],

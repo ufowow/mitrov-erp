@@ -259,6 +259,10 @@ Route::middleware('auth')->group(function () {
     // reopen the manage one, the assignment — assign.
     Route::get('/stages', [StageController::class, 'index'])
         ->middleware('can:stages.view')->name('stages.index');
+    // «Мои задания» (этап 10, дизайн §6): the screen filters by the user
+    // itself — the route needs the viewing right only.
+    Route::get('/stages/my', [StageController::class, 'my'])
+        ->middleware('can:stages.view')->name('stages.my');
     Route::post('/stages/{stage}/take', [StageController::class, 'take'])
         ->middleware('can:stages.take,stage')->name('stages.take');
     Route::post('/stages/{stage}/start', [StageController::class, 'start'])

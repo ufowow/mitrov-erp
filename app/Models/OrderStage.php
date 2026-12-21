@@ -97,4 +97,35 @@ class OrderStage extends Model
     {
         return $query->orderBy('position')->orderBy('id');
     }
+
+    /**
+     * The labels of the statuses for the screens (board, «Мои задания», the
+     * order card) — one place, like WorkCenter::dayNames().
+     *
+     * @return array<string, string>
+     */
+    public static function statusLabels(): array
+    {
+        return [
+            self::STATUS_WAITING => 'Ожидает',
+            self::STATUS_IN_PROGRESS => 'В работе',
+            self::STATUS_DONE => 'Готов',
+            self::STATUS_SKIPPED => 'Пропущен',
+        ];
+    }
+
+    /**
+     * The badge classes of the statuses, in pair with statusLabels().
+     *
+     * @return array<string, string>
+     */
+    public static function statusBadges(): array
+    {
+        return [
+            self::STATUS_WAITING => 'bg-surface-hover text-ink',
+            self::STATUS_IN_PROGRESS => 'bg-brand-tint text-brand-orange',
+            self::STATUS_DONE => 'bg-status-success/10 text-status-success',
+            self::STATUS_SKIPPED => 'bg-surface-hover text-ink-secondary',
+        ];
+    }
 }

@@ -400,4 +400,36 @@ class OperationsTest extends TestCase
         $item = $this->actAsMember($owner, $tenant)->getJson('/operations')->assertOk()->json('data.0');
         $this->assertSame(9900, $item['price']);
     }
+
+    /** The center and the norm in the JSON (stage 10): the plan of the time — not a finance field. */
+    public function test_operation_json_exposes_the_center_and_the_norm(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $center = WorkCenter::query()->create(['tenant_id' => $tenant->id, 'name' => 'Лазер']);
+
+        Operation::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Резка',
+            'work_center_id' => $center->id,
+            'minutes_per_unit' => 0.05,
+        ]);
+        // The operation without a center: the nulls go into the payload too.
+        Operation::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Работа вручную']);
+
+        $items = collect($this->actAsMember($owner, $tenant)->getJson('/operations')->assertOk()->json('data'))
+            ->keyBy('name');
+
+        $cut = $items['Резка'];
+
+        $this->assertSame($center->id, $cut['work_center_id']);
+        $this->assertSame('Лазер', $cut['work_center_name']);
+        $this->assertSame(0.05, $cut['minutes_per_unit']);
+
+        // The naked operation: no center, no norm.
+        $manual = $items['Работа вручную'];
+
+        $this->assertNull($manual['work_center_id']);
+        $this->assertNull($manual['minutes_per_unit']);
+        $this->assertArrayNotHasKey('work_center_name', $manual);
+    }
 }

@@ -159,6 +159,9 @@ class OperationController extends Controller
             ],
         ], [
             'minutes_per_unit.prohibited' => __('Норма времени задаётся вместе с участком.'),
+        ], [
+            'work_center_id' => __('участок'),
+            'minutes_per_unit' => __('норма времени'),
         ]);
 
         return [

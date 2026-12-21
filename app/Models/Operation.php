@@ -68,6 +68,8 @@ class Operation extends Model
             'is_active' => 'boolean',
             'is_system' => 'boolean',
             'custom_fields' => 'array',
+            // PostgreSQL decimal comes as «30.000» — the form shows 30.0, not the raw string.
+            'minutes_per_unit' => 'float',
         ];
     }
 

@@ -301,6 +301,22 @@ class OperationsTest extends TestCase
             ->get('/operations?edit='.$weld->id)
             ->assertOk()
             ->assertSee('value="'.$welding->id.'" selected>Сварка</option>', false);
+
+        // Деактивированный участок операции не выпадает из селекта (с пометкой),
+        // иначе повторное сохранение формы молча отвязало бы участок.
+        $welding->update(['is_active' => false]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/operations?edit='.$weld->id)
+            ->assertOk()
+            ->assertSee('value="'.$welding->id.'" selected>Сварка (неактивен)</option>', false);
+
+        // В форме создания неактивного нет — новые операции к нему не
+        // привязываются. На странице одна пометка «неактивен» — в модалке
+        // правки weld; в панели создания ноль (модалки правки соседних
+        // операций рендерятся на этой же странице, поэтому не assertDontSee).
+        $createPage = $this->actAsMember($owner, $tenant)->get('/operations?create=1')->getContent();
+        $this->assertSame(1, substr_count($createPage, 'Сварка (неактивен)'));
     }
 
     public function test_operations_of_another_workspace_are_invisible(): void

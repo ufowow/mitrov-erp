@@ -26,9 +26,9 @@ class CatalogMigrationTest extends TestCase
         // three of the stage 7 (custom field defs, assets, orders.asset_id),
         // the statuses backfill for the legacy tenants, the description
         // of the document templates (stage 9.5), the purchase unit fields
-        // of the materials (stage 15) and the purchase request template
-        // backfill (stage 16).
-        Artisan::call('migrate:rollback', ['--step' => 13]);
+        // of the materials (stage 15), the purchase request template
+        // backfill (stage 16) and the four of the work centers (stage 10).
+        Artisan::call('migrate:rollback', ['--step' => 17]);
 
         $tenantA = (int) DB::table('tenants')->insertGetId([
             'name' => 'Мастерская А',

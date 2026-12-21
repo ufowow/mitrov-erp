@@ -28,7 +28,7 @@ class PlanMigrationTest extends TestCase
         // description of the document templates (stage 9.5), the purchase
         // unit fields of the materials (stage 15) and the purchase request
         // template backfill (stage 16).
-        Artisan::call('migrate:rollback', ['--step' => 12]);
+        Artisan::call('migrate:rollback', ['--step' => 16]);
 
         $this->assertTrue(Schema::hasColumn('order_items', 'cost_snapshot'));
         $this->assertFalse(Schema::hasTable('order_cost_facts'));
@@ -142,12 +142,12 @@ class PlanMigrationTest extends TestCase
     public function test_rollback_restores_the_v01_shape(): void
     {
         // The window of the stage 6.5 rollback: see the comment in the first test.
-        Artisan::call('migrate:rollback', ['--step' => 11]);
+        Artisan::call('migrate:rollback', ['--step' => 15]);
         Artisan::call('migrate');
         // The same window as above: 6.5 + stage 7 + the statuses backfill + the
         // description of the templates (stage 9.5) + the purchase unit fields
         // (stage 15) + the purchase request template backfill (stage 16).
-        Artisan::call('migrate:rollback', ['--step' => 12]);
+        Artisan::call('migrate:rollback', ['--step' => 16]);
 
         // The snapshot is back, filled from the plan (the closest equivalent).
         $this->assertTrue(Schema::hasColumn('order_items', 'cost_snapshot'));

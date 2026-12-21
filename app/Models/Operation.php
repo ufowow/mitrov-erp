@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToTenant;
 use Database\Factories\OperationFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -51,6 +52,8 @@ class Operation extends Model
         'is_active',
         'is_system',
         'custom_fields',
+        'work_center_id', // stage 10: the section, null — without a stage
+        'minutes_per_unit', // stage 10: the norm of the minutes per line unit
     ];
 
     /**
@@ -71,5 +74,10 @@ class Operation extends Model
     public function lines(): HasMany
     {
         return $this->hasMany(ProductLine::class);
+    }
+
+    public function workCenter(): BelongsTo
+    {
+        return $this->belongsTo(WorkCenter::class);
     }
 }

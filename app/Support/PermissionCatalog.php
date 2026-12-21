@@ -35,7 +35,8 @@ class PermissionCatalog
     {
         return [
             'orders' => 'Заказы',
-            'tasks' => 'Задания',
+            'tasks' => 'Задания', // устаревает вместе с tasks.* (этап 10, T9)
+            'production' => 'Производство',
             'products' => 'Изделия и услуги',
             'operations' => 'Операции',
             'stock' => 'Склад',
@@ -92,6 +93,14 @@ class PermissionCatalog
             ['tasks.take', 'tasks', 'Взять задание в работу', true],
             ['tasks.complete', 'tasks', 'Завершить задание', true],
             ['tasks.assign', 'tasks', 'Назначение исполнителей', false],
+            // Производство (этап 10); tasks.* удаляются в T9, сейчас оба набора в каталоге
+            ['stages.view', 'production', 'Просмотр этапов', true],
+            ['stages.take', 'production', 'Взять этап в работу', true],
+            ['stages.complete', 'production', 'Завершать свои этапы', true],
+            ['stages.assign', 'production', 'Назначение исполнителей этапов', false],
+            ['stages.manage', 'production', 'Управление этапами (пропуск, возврат, обход порядка)', false],
+            ['capacity.view', 'production', 'Просмотр загрузки участков', false],
+            ['workcenters.manage', 'production', 'Управление участками', false],
             // Изделия и услуги
             ['products.view', 'products', 'Просмотр изделий и услуг', false],
             ['products.edit', 'products', 'Редактирование изделий и услуг', false],

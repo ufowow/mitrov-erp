@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * A stage of an order position (stage 10, design §1): the routing through
+ * the work centers. The workspace is reached through the order, like the
+ * tenant of a document — there is no `tenant_id` of its own.
+ */
+class OrderStage extends Model
+{
+    public const STATUS_WAITING = 'waiting';
+
+    public const STATUS_IN_PROGRESS = 'in_progress';
+
+    public const STATUS_DONE = 'done';
+
+    public const STATUS_SKIPPED = 'skipped';
+
+    /**
+     * The attributes that are mass assignable.
+     *
+     * @var list<string>
+     */
+    protected $fillable = [
+        'order_id',
+        'order_item_id',
+        'work_center_id',
+        'name',
+        'position',
+        'status',
+        'is_external',
+        'planned_minutes',
+        'progress_percent',
+        'assignee_id',
+        'started_at',
+        'finished_at',
+        'actual_minutes',
+        'actual_source',
+        'note',
+    ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'position' => 'integer',
+            'status' => 'string',
+            'is_external' => 'boolean',
+            'planned_minutes' => 'integer',
+            'progress_percent' => 'integer',
+            'actual_minutes' => 'integer',
+            'started_at' => 'datetime',
+            'finished_at' => 'datetime',
+        ];
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function item(): BelongsTo
+    {
+        return $this->belongsTo(OrderItem::class, 'order_item_id');
+    }
+
+    public function workCenter(): BelongsTo
+    {
+        return $this->belongsTo(WorkCenter::class);
+    }
+
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assignee_id');
+    }
+}

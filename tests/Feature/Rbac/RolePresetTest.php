@@ -51,7 +51,7 @@ class RolePresetTest extends TestCase
             array_fill_keys(PermissionCatalog::codes(), 'all'),
             $ownerRole->permissions(),
         );
-        $this->assertCount(30, $ownerRole->rolePermissions);
+        $this->assertCount(37, $ownerRole->rolePermissions);
     }
 
     public function test_worker_preset_uses_own_scope(): void
@@ -66,6 +66,10 @@ class RolePresetTest extends TestCase
             'tasks.view' => 'own',
             'tasks.take' => 'own',
             'tasks.complete' => 'own',
+            // Производство (этап 10); tasks.* уходят в T9
+            'stages.view' => 'own',
+            'stages.take' => 'own',
+            'stages.complete' => 'own',
         ], $worker->permissions());
         $this->assertTrue($worker->is_system);
     }
@@ -99,6 +103,7 @@ class RolePresetTest extends TestCase
             'stock.view' => 'all',
             'stock.edit' => 'all',
             'stock.receive' => 'all',
+            'stages.view' => 'all',
         ], $storekeeper->permissions());
 
         $accountantPermissions = $accountant->permissions();
@@ -136,7 +141,7 @@ class RolePresetTest extends TestCase
             ->assertJsonPath('data.based_on_preset', $storekeeper->id);
 
         $this->assertEqualsCanonicalizing(
-            ['orders.view' => 'all', 'stock.view' => 'all', 'stock.edit' => 'all', 'stock.receive' => 'all'],
+            ['orders.view' => 'all', 'stock.view' => 'all', 'stock.edit' => 'all', 'stock.receive' => 'all', 'stages.view' => 'all'],
             $response->json('data.permissions'),
         );
 

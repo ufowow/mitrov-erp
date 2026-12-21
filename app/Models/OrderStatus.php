@@ -34,6 +34,10 @@ class OrderStatus extends Model
         'is_final',
         'triggers',
         'notify',
+        'counts_for_load', // stage 10 (D7): the load of the workshop counts the orders in this status
+        'in_queue', // stage 10 (D7): the orders in this status stand in the queue of a work center
+        'auto_on_first_stage_start', // stage 10 (D7): the first stage start moves the order here
+        'auto_on_all_stages_done', // stage 10 (D7): all the stages done/skipped move the order here
     ];
 
     /**
@@ -48,6 +52,10 @@ class OrderStatus extends Model
             'is_initial' => 'boolean',
             'is_final' => 'boolean',
             'notify' => 'boolean',
+            'counts_for_load' => 'boolean',
+            'in_queue' => 'boolean',
+            'auto_on_first_stage_start' => 'boolean',
+            'auto_on_all_stages_done' => 'boolean',
             'triggers' => 'array',
         ];
     }

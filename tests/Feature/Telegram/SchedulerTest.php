@@ -132,6 +132,12 @@ class SchedulerTest extends TestCase
         $paint->update(['workers_count' => 0, 'hours_per_day' => 0]);
         $this->stageOn($owner, $tenant, $paint, 4080, 'in_progress');
 
+        // The free center of the capacity: 0 % — also no place (§7: only the
+        // loaded ones, «с загрузкой > 0»).
+        $assembly = $this->center($tenant, 'Сборка');
+        $assembly->update(['workers_count' => 1, 'hours_per_day' => 8]);
+        $this->stageOn($owner, $tenant, $assembly, 120, 'new');
+
         Carbon::setTestNow(Carbon::parse('2026-12-11 06:02:00', 'UTC'));
 
         $this->artisan('notifications:dispatch')->assertSuccessful();
@@ -139,6 +145,7 @@ class SchedulerTest extends TestCase
         $digest = Notification::query()->where('event_code', 'digest.daily')->where('user_id', $owner->id)->sole();
 
         $this->assertSame('Сварка 85%', $digest->payload['center_load']);
+        $this->assertStringNotContainsString('Сборка', $digest->payload['center_load']);
 
         $this->workOne($digest->id);
 

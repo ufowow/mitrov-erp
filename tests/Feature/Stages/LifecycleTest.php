@@ -80,7 +80,7 @@ class LifecycleTest extends TestCase
         $actor = $this->actAsMember($owner, $tenant);
         $actor->postJson("/stages/{$weld->id}/start")->assertOk();
 
-        // Half an hour of welding: the fact of the operation in hours.
+        // Half of the planned minutes: half of the line qty of the snapshot.
         $weld->update(['started_at' => now()->subMinutes(30)]);
 
         $actor->postJson("/stages/{$weld->id}/complete", ['note' => 'Каркас сварен'])->assertOk();
@@ -98,9 +98,9 @@ class LifecycleTest extends TestCase
 
         $this->assertSame('Сварка каркаса', $fact->name);
         $this->assertSame('шт', $fact->unit);
-        $this->assertSame(0.5, (float) $fact->qty); // 30 min of the stage = 0.5 h
+        $this->assertSame(1.0, (float) $fact->qty); // 1 × 2 шт × (30 из 60 мин) = 1 шт
         $this->assertSame(50000, $fact->unit_price);
-        $this->assertSame(25000, $fact->amount);
+        $this->assertSame(50000, $fact->amount);
         $this->assertSame($item->id, $fact->order_item_id);
         $this->assertSame($owner->id, $fact->recorded_by);
 
@@ -132,7 +132,8 @@ class LifecycleTest extends TestCase
         $weld->refresh();
 
         $this->assertSame(180, $weld->actual_minutes);
-        $this->assertSame(3.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
+        // 1 × 2 шт × (180 из 60 мин) = 6 шт — три плана, по три раза на строку.
+        $this->assertSame(6.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
     }
 
     /** The skip writes the facts by the planned minutes (design §3): the cost of the position must not sink. */
@@ -154,9 +155,9 @@ class LifecycleTest extends TestCase
         $this->assertSame('Каркас пришёл вареным', $weld->note);
         // The measured time is not written: the stage was not worked on.
         $this->assertNull($weld->actual_minutes);
-        // The fact goes by the plan: 2 × 30 min = 60 min = 1 hour (design §3).
+        // The fact goes by the plan: the line of 2 шт in full (design §3).
         $fact = OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole();
-        $this->assertSame(1.0, (float) $fact->qty);
+        $this->assertSame(2.0, (float) $fact->qty);
         $this->assertSame($order->id, $fact->order_id);
         // The material stays written off once.
         $this->assertSame(1, StockMovement::query()->count());
@@ -178,8 +179,8 @@ class LifecycleTest extends TestCase
 
         $this->assertSame(OrderStage::STATUS_SKIPPED, $weld->fresh()->status);
         $this->assertNull($weld->fresh()->started_at);
-        // 2 × 30 min = 1 hour, even though nobody took the stage.
-        $this->assertSame(1.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
+        // The line of 2 шт in full, even though nobody took the stage.
+        $this->assertSame(2.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
         // The first exit moves the order through «В работе»: the materials go
         // off the stock even in the all-skipped flow (the review of T5).
         $this->assertSame(1, StockMovement::query()->count());
@@ -208,7 +209,43 @@ class LifecycleTest extends TestCase
         $this->assertSame(OrderStage::STATUS_DONE, $weld->status);
         $this->assertSame(60, $weld->actual_minutes); // the plan: 2 × 30
         $this->assertSame('manual', $weld->actual_source);
-        $this->assertSame(1.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
+        $this->assertSame(2.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
+    }
+
+    /**
+     * The main regression of the facts (design §3): at the planned minutes
+     * the fact of every operation matches the plan line for line — the sum
+     * of the facts is the planned sum of the operations of the snapshot.
+     */
+    public function test_the_planned_completion_reproduces_the_plan_line_for_line(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$order, $item, $weld, $paint] = $this->routedOrder($owner, $tenant);
+
+        // The plan of the routed operations of the snapshot: 2 × 50 000 + 1 × 50 000.
+        $planned = collect($item->plan_lines)
+            ->filter(fn (array $line): bool => ($line['minutes_per_unit'] ?? null) !== null)
+            ->sum(fn (array $line): int => (int) $line['qty'] * (int) $line['unit_price']);
+
+        $this->assertSame(150000, $planned);
+
+        // Both completions go by the plan: the stages in work without the
+        // moment of the start (the route of the shop floor, see above).
+        foreach ([$weld, $paint] as $stage) {
+            $stage->update(['status' => OrderStage::STATUS_IN_PROGRESS]);
+            $this->setTenantContext($owner, $tenant);
+            app(StageService::class)->complete($stage, $owner);
+        }
+
+        $facts = OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->get();
+
+        $this->assertSame(2, $facts->count());
+        // The qty of every operation is its plan line in full.
+        $this->assertSame(2.0, (float) $facts->firstWhere('name', 'Сварка каркаса')->qty);
+        $this->assertSame(1.0, (float) $facts->firstWhere('name', 'Порошковая покраска')->qty);
+        // The sum of the facts is the planned sum of the operations.
+        $this->assertSame(150000, (int) $facts->sum('amount'));
+        $this->assertSame($order->id, $facts->first()->order_id);
     }
 
     /** Criterion 6 (D5): the reopen resets the marks and takes the facts back. */
@@ -419,6 +456,30 @@ class LifecycleTest extends TestCase
         $this->actAsMember($worker, $tenant)
             ->postJson("/stages/{$weld->id}/assign", ['assignee_id' => $membership->id])
             ->assertForbidden();
+    }
+
+    /** The closed stage takes nobody (design §5): the work is over. */
+    public function test_a_closed_stage_takes_no_assignee(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [, , $weld] = $this->weldedOrder($owner, $tenant);
+
+        // The closed stage without an assignee: the shop floor put it into
+        // work by hand (see the test of the completion above).
+        $weld->update(['status' => OrderStage::STATUS_IN_PROGRESS]);
+        $this->setTenantContext($owner, $tenant);
+        app(StageService::class)->complete($weld, $owner);
+
+        $worker = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
+        $membership = Membership::query()->where('user_id', $worker->id)->sole();
+
+        $this->actAsMember($owner, $tenant)
+            ->postJson("/stages/{$weld->id}/assign", ['assignee_id' => $membership->id])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('stage');
+
+        $this->assertNull($weld->fresh()->assignee_id);
+        $this->assertSame(0, AuditLog::query()->where('action', 'stage.assigned')->count());
     }
 
     /** The stages have no tenant of their own — a foreign stage is not reachable. */

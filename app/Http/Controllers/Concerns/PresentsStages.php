@@ -59,7 +59,10 @@ trait PresentsStages
                 && (bool) $user?->can('stages.manage', $stage),
             'can_reopen' => $status !== OrderStage::STATUS_WAITING
                 && (bool) $user?->can('stages.manage', $stage),
-            'can_assign' => (bool) $user?->can('stages.assign'),
+            // The closed stage takes nobody (design §5): the form hides
+            // itself on the done or skipped one.
+            'can_assign' => in_array($status, [OrderStage::STATUS_WAITING, OrderStage::STATUS_IN_PROGRESS], true)
+                && (bool) $user?->can('stages.assign'),
         ];
     }
 

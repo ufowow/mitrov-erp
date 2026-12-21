@@ -299,6 +299,47 @@ class StagesScreensTest extends TestCase
             ->assertDontSee('не задана норма времени');
     }
 
+    /** The warning lives on the open orders only — like on «Цехе» (design §4). */
+    public function test_the_card_hides_the_norm_warning_on_the_closed_order(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$order, , $weld] = $this->routedOrder($owner, $tenant);
+
+        $weld->update(['planned_minutes' => 0]);
+
+        // The shipped order: the work is over, the norm has no point anymore.
+        $shipped = $tenant->orderStatuses()->where('key', 'shipped')->firstOrFail();
+        $order->update(['status_id' => $shipped->id]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get("/orders/{$order->id}")
+            ->assertOk()
+            ->assertSee('Производство')
+            ->assertDontSee('не задана норма времени');
+    }
+
+    /** The closed stage takes nobody: the assign form hides itself (design §5). */
+    public function test_the_closed_stage_hides_the_assign_form(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $welding = $this->operation($tenant, $this->center($tenant, 'Сварка'), 'Сварка каркаса', 30);
+        $product = $this->product($tenant, [[$welding, 2]]);
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+        $weld = $order->items()->sole()->stages()->sole();
+
+        $actor = $this->actAsMember($owner, $tenant);
+        $actor->post("/stages/{$weld->id}/take")->assertRedirect();
+
+        // The open stage offers the assignment...
+        $actor->get('/stages')->assertOk()->assertSee('Назначить');
+
+        // ...the closed one does not: the «stage.assigned» about a closed
+        // work would be noise.
+        $actor->post("/stages/{$weld->id}/complete")->assertRedirect();
+
+        $actor->get('/stages')->assertOk()->assertDontSee('Назначить');
+    }
+
     /** The production block follows the stages.view right. */
     public function test_the_production_block_needs_the_stages_view_right(): void
     {

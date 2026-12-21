@@ -237,7 +237,9 @@ class WorkCenterLoadService
      * The overload of a center (design §4): one message a day — the cache
      * key keeps the repeated recalculations quiet, the dedup key of the
      * event is the second line of the idempotency (the cache is short-lived,
-     * the rows of the notifications are not).
+     * the rows of the notifications are not). The key goes down for the sent
+     * message only: the attempt without recipients (nobody to tell) must not
+     * burn the guard of the day.
      *
      * @param  array<string, mixed>  $center
      */
@@ -250,9 +252,7 @@ class WorkCenterLoadService
             return;
         }
 
-        Cache::put($key, true, self::OVERLOAD_TTL_SECONDS);
-
-        $this->notifications->notify(
+        $created = $this->notifications->notify(
             $tenant,
             NotificationEvents::WORKCENTER_OVERLOAD,
             [
@@ -266,5 +266,9 @@ class WorkCenterLoadService
             dedupKey: 'workcenter.overload:'.$center['id'].':'.$date,
             url: route('workshop.index'),
         );
+
+        if ($created > 0) {
+            Cache::put($key, true, self::OVERLOAD_TTL_SECONDS);
+        }
     }
 }

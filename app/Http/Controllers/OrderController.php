@@ -392,7 +392,7 @@ class OrderController extends Controller
         $canStages = $user?->scopeFor('stages.view') !== null;
         $stages = $canStages
             ? OrderStage::query()
-                ->with(['workCenter.memberships', 'assignee'])
+                ->with(['item.product', 'workCenter.memberships', 'assignee'])
                 ->where('order_id', $order->id)
                 ->ordered()
                 ->get()
@@ -406,7 +406,12 @@ class OrderController extends Controller
             // Производство (этап 10): цепочки этапов позиций и плашка этапов
             // без нормы.
             'stageChains' => $this->stageChains($order, $user, $stages),
-            'stagesWithoutNorm' => $stages->where('planned_minutes', 0)->count(),
+            // The warning lives on the open orders only, like on «Цехе»
+            // (design §4): the closed one has no work ahead.
+            'stagesWithoutNorm' => $order->status?->is_final ? 0 : $stages
+                ->where('planned_minutes', 0)
+                ->whereIn('status', [OrderStage::STATUS_WAITING, OrderStage::STATUS_IN_PROGRESS])
+                ->count(),
             'canStages' => $canStages,
             'stageMemberships' => $this->membershipsOf($this->requireTenant(), $user),
             'statuses' => $order->tenant->orderStatuses()->orderBy('position')->get(),

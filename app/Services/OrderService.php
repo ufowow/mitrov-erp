@@ -684,8 +684,9 @@ class OrderService
      * The facts of a completed stage (stage 10, design §3 D4): the operations
      * of the snapshot routed to the center of the stage, at the price and the
      * unit of the snapshot — the work followed the frozen plan, not the live
-     * tech card. The minutes of the stage go into the hours of the operation;
-     * the operations of one center share them by their part of the plan.
+     * tech card. The stage minutes share the line qty of the snapshot between
+     * the operations of its center: at the planned time the fact matches the
+     * plan line for line, the minutes stay in `actual_minutes` of the stage.
      */
     public function recordStageFacts(OrderStage $stage, float $minutes, User $user): void
     {
@@ -702,8 +703,8 @@ class OrderService
             return;
         }
 
-        foreach ($lines as $index => $line) {
-            $qty = $minutes * ($norms[$index] / $total) / 60;
+        foreach ($lines as $line) {
+            $qty = (float) $stage->item->qty * (float) $line['qty'] * ($minutes / $total);
             $unitPrice = (int) ($line['unit_price'] ?? 0);
 
             $stage->order->costFacts()->create([

@@ -234,10 +234,17 @@ class StageService
 
     /**
      * The assignment of the executor (design §5): a membership of the own
-     * workspace, the controller rejects the foreign ones.
+     * workspace, the controller rejects the foreign ones. The closed stage
+     * takes nobody — the work is over, the message would lie about it.
      */
     public function assign(OrderStage $stage, User $user, Membership $assignee): OrderStage
     {
+        if (! in_array($stage->status, [OrderStage::STATUS_WAITING, OrderStage::STATUS_IN_PROGRESS], true)) {
+            throw ValidationException::withMessages([
+                'stage' => __('Назначать можно только этап в ожидании или в работе.'),
+            ]);
+        }
+
         $old = $stage->assignee_id;
 
         $stage->update(['assignee_id' => $assignee->user_id]);

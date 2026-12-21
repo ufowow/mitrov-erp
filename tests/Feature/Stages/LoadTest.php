@@ -177,6 +177,26 @@ class LoadTest extends TestCase
         $this->assertSame('2026-12-14', $paintPayload['queue_until']);
     }
 
+    /** The order without the term stands last in the queue of the center (criterion 8). */
+    public function test_the_order_without_the_due_date_is_last_in_the_queue(): void
+    {
+        [$owner, $tenant] = $this->exampleShop();
+
+        $weld = $this->centerOf($tenant, 'Сварка');
+
+        // The order of the example came without the term; a dated one joins it.
+        $dated = $this->stageOn($owner, $tenant, $weld, 240, 'in_progress');
+        $dated->order->update(['due_date' => '2026-12-20']);
+
+        $list = $this->reload($tenant)->firstWhere('name', 'Сварка')['stages'];
+
+        $this->assertCount(2, $list);
+        // The dated order is the first, the undated one follows it.
+        $this->assertSame($dated->order->number, $list[0]['order_number']);
+        $this->assertSame('2026-12-20', $list[0]['order_due_date']);
+        $this->assertNull($list[1]['order_due_date']);
+    }
+
     /** The orders of the statuses without the flags give neither load nor queue. */
     public function test_the_status_without_the_flags_gives_no_minutes(): void
     {

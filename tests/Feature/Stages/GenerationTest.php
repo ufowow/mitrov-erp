@@ -323,6 +323,39 @@ class GenerationTest extends TestCase
     }
 
     /**
+     * The dangling center is logged even when it is the only change: the
+     * counter exists for the case when the whole snapshot points to the gone
+     * centers (the review of T4) — a silent regeneration hides the problem.
+     */
+    public function test_a_regeneration_of_only_dangling_centers_is_audited(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $weld = $this->center($tenant, 'Сварка');
+        $fitting = $this->center($tenant, 'Сборка');
+        $product = $this->product($tenant, [
+            [$this->operation($tenant, $weld, 'Сварка каркаса', 30), 1],
+            [$this->operation($tenant, $fitting, 'Примерка', 10), 1],
+        ]);
+
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
+        $item = $order->items()->sole();
+
+        $weld->delete();
+        $fitting->delete();
+
+        $this->setTenantContext($owner, $tenant);
+
+        $this->assertSame('rebuilt', app(StageGenerationService::class)->regenerate($item));
+
+        $this->assertSame(0, $item->stages()->count());
+
+        $audit = $this->lastStageAudit();
+
+        $this->assertSame(2, $audit->diff['skipped_unknown_centers']);
+        $this->assertSame([], $audit->diff['work_centers']);
+    }
+
+    /**
      * The workspace of the metalworking preset (spec §7): the owner with his
      * membership and the samples of the industry — the centers and the «Стол».
      *

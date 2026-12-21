@@ -85,8 +85,10 @@ class StageGenerationService
         // The workspaces without work centers generate nothing for the position
         // — no entry into the journal per every order (they see all as before).
         // A partial rebuild is always logged: it is an explicit recalculation
-        // of a position with the stages already on the shop floor.
-        if ($result['mode'] === 'partial' || $result['created'] !== [] || $result['removed'] > 0) {
+        // of a position with the stages already on the shop floor. The
+        // skipped groups (the dangling centers of the snapshot) are logged
+        // even when nothing else changed — the counter exists for that case.
+        if ($result['mode'] === 'partial' || $result['created'] !== [] || $result['removed'] > 0 || $result['skipped'] > 0) {
             $this->audit->log('order.stages_regenerated', 'order', $item->order_id, [
                 'item_id' => $item->id,
                 'mode' => $result['mode'],

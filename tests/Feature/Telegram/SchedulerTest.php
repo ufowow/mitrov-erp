@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Telegram;
 
+use App\Jobs\SendTelegramNotification;
 use App\Models\Notification;
 use App\Services\NotificationPrefsService;
 use App\Services\Telegram\MessageRenderer;
+use App\Services\Telegram\TelegramTransport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\Concerns\CreatesOrders;
+use Tests\Concerns\CreatesStages;
 use Tests\Concerns\CreatesWorkspace;
 use Tests\Support\FakeTelegramTransport;
 use Tests\TestCase;
@@ -20,7 +23,7 @@ use Tests\TestCase;
  */
 class SchedulerTest extends TestCase
 {
-    use CreatesOrders, CreatesWorkspace, RefreshDatabase;
+    use CreatesOrders, CreatesStages, CreatesWorkspace, RefreshDatabase;
 
     protected FakeTelegramTransport $transport;
 
@@ -29,7 +32,7 @@ class SchedulerTest extends TestCase
         parent::setUp();
 
         $this->transport = new FakeTelegramTransport;
-        $this->app->instance(\App\Services\Telegram\TelegramTransport::class, $this->transport);
+        $this->app->instance(TelegramTransport::class, $this->transport);
     }
 
     private function work(): void
@@ -40,7 +43,7 @@ class SchedulerTest extends TestCase
 
     private function workOne(int $id): void
     {
-        (new \App\Jobs\SendTelegramNotification($id))->handle(
+        (new SendTelegramNotification($id))->handle(
             $this->transport,
             app(MessageRenderer::class),
             app(NotificationPrefsService::class),
@@ -102,6 +105,44 @@ class SchedulerTest extends TestCase
         $this->assertStringContainsString('Создано за вчера: 2', $digestText);
         $this->assertStringContainsString('Отгружено за вчера: 0', $digestText);
         $this->assertStringContainsString('№'.$dueToday->number, $digestText);
+
+        // The workspace has no centers of production: the line of the load
+        // stays empty (spec addendum §7).
+        $this->assertSame('—', $digest->payload['center_load']);
+        $this->assertStringContainsString('Участки: —', $digestText);
+
+        Carbon::setTestNow();
+    }
+
+    /** The load of the centers in the morning digest (spec addendum §7). */
+    public function test_the_digest_reports_the_load_of_the_centers(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $owner->update(['telegram_chat_id' => '100']);
+        $this->setTenantContext($owner, $tenant);
+
+        // The example of the design §4: two welders over 8 hours and 4 080
+        // planned minutes on the horizon of five days — 85 %.
+        $weld = $this->center($tenant, 'Сварка');
+        $weld->update(['workers_count' => 2, 'hours_per_day' => 8]);
+        $this->stageOn($owner, $tenant, $weld, 4080, 'in_progress');
+
+        // The capacity is not set: no percent — no place in the line.
+        $paint = $this->center($tenant, 'Покраска');
+        $paint->update(['workers_count' => 0, 'hours_per_day' => 0]);
+        $this->stageOn($owner, $tenant, $paint, 4080, 'in_progress');
+
+        Carbon::setTestNow(Carbon::parse('2026-12-11 06:02:00', 'UTC'));
+
+        $this->artisan('notifications:dispatch')->assertSuccessful();
+
+        $digest = Notification::query()->where('event_code', 'digest.daily')->where('user_id', $owner->id)->sole();
+
+        $this->assertSame('Сварка 85%', $digest->payload['center_load']);
+
+        $this->workOne($digest->id);
+
+        $this->assertStringContainsString('Участки: Сварка 85%', $this->lastText());
 
         Carbon::setTestNow();
     }

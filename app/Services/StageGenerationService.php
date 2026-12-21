@@ -100,13 +100,20 @@ class StageGenerationService
         // The stages the position starts with (stage 10, design §7): the
         // members of the centers learn about the new work. Resolved lazily:
         // StageService works through OrderService, which already holds this
-        // service — the constructor injection would be circular.
+        // service — the constructor injection would be circular. The creation
+        // of the order calls this inside its transaction — the announcements
+        // wait for the commit there, like every notification (§15.7.1);
+        // without one the callback runs at once.
         if ($result['created'] !== []) {
-            $lifecycle = app(StageService::class);
+            $created = $result['created'];
 
-            foreach ($result['created'] as $stage) {
-                $lifecycle->notifyReady($stage);
-            }
+            DB::afterCommit(function () use ($created): void {
+                $lifecycle = app(StageService::class);
+
+                foreach ($created as $stage) {
+                    $lifecycle->notifyReady($stage);
+                }
+            });
         }
 
         return $result['mode'];

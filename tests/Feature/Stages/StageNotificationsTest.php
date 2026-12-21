@@ -239,6 +239,70 @@ class StageNotificationsTest extends TestCase
         $this->assertSame($readyBefore, Notification::query()->where('event_code', 'stage.ready')->count());
     }
 
+    /** The second mark of the same kind is quiet for the day (§15.7 idempotency). */
+    public function test_the_second_mark_of_the_same_kind_creates_no_row(): void
+    {
+        [$owner, $tenant, $worker, $painter, $order, $weld] = $this->shop();
+
+        $membership = Membership::query()->where('user_id', $worker->id)->sole();
+        $actor = $this->actAsMember($owner, $tenant);
+
+        // The manager starts the stage of the executor: he learns about it.
+        $actor->postJson("/stages/{$weld->id}/assign", ['assignee_id' => $membership->id])->assertOk();
+        $actor->postJson("/stages/{$weld->id}/start")->assertOk();
+
+        // The way back and into the work again: the same start of the same
+        // stage on the same day — the key «stage.changed:{stage}:started:{date}»
+        // stands already, the guard lets the mark through, the dedup does not.
+        $actor->postJson("/stages/{$weld->id}/reopen")->assertOk();
+        $actor->postJson("/stages/{$weld->id}/assign", ['assignee_id' => $membership->id])->assertOk();
+        $actor->postJson("/stages/{$weld->id}/start")->assertOk();
+
+        $this->assertSame(OrderStage::STATUS_IN_PROGRESS, $weld->fresh()->status);
+
+        $changed = Notification::query()->where('event_code', 'stage.changed')->orderBy('id')->get();
+
+        // Two rows only — the «начат» of the first start and the «возвращён
+        // в ожидание» of the reopen; the second start repeats nothing.
+        $this->assertSame(['начат', 'возвращён в ожидание'], $changed->pluck('payload.action')->all());
+        $this->assertSame([$worker->id, $worker->id], $changed->pluck('user_id')->all());
+    }
+
+    /** The member of a center of another workspace reads nothing of ours (§15.2). */
+    public function test_a_member_of_a_foreign_workspace_gets_no_stage_events(): void
+    {
+        [$owner, $tenant, $worker, $painter, $order, $weld] = $this->shop();
+
+        // The other workspace with its own center; its member is attached to
+        // OUR center — the pivot knows nothing of the tenants, the selection
+        // of the recipients does.
+        [$foreignOwner, $foreignTenant] = $this->createWorkspace();
+        $foreignCenter = $this->center($foreignTenant, 'Сварка');
+        $foreigner = $this->addMember($foreignTenant, $this->roleByName($foreignTenant, 'Исполнитель'));
+        $foreigner->update(['telegram_chat_id' => '600']);
+        $this->attachCenterMember($foreignCenter, $foreigner);
+        $foreignMembership = Membership::query()->where('user_id', $foreigner->id)->sole();
+        $weld->workCenter->memberships()->attach($foreignMembership->getKey());
+
+        $actor = $this->actAsMember($owner, $tenant);
+
+        // The announcement of the ready stage skips the stranger.
+        $this->assertSame([$worker->id], Notification::query()->where('event_code', 'stage.ready')->pluck('user_id')->all());
+
+        // The assignment takes a membership of the own workspace only.
+        $actor->postJson("/stages/{$weld->id}/assign", ['assignee_id' => $foreignMembership->getKey()])->assertStatus(422);
+        $this->assertSame(0, Notification::query()->where('event_code', 'stage.assigned')->count());
+
+        // The marks reach the members of the center — the own ones only.
+        $actor->postJson("/stages/{$weld->id}/start")->assertOk();
+        $actor->postJson("/stages/{$weld->id}/reopen")->assertOk();
+
+        $changed = Notification::query()->where('event_code', 'stage.changed')->get();
+
+        $this->assertSame([$worker->id], $changed->pluck('user_id')->all());
+        $this->assertSame('возвращён в ожидание', $changed->sole()->payload['action']);
+    }
+
     /** The member without stages.take is not a recipient of the stage events (design §7). */
     public function test_a_member_without_the_take_right_gets_nothing(): void
     {

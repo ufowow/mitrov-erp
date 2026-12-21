@@ -3,8 +3,6 @@
 namespace Tests\Feature\Stages;
 
 use App\Models\Notification;
-use App\Models\OrderStage;
-use App\Models\Product;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\WorkCenter;
@@ -432,29 +430,6 @@ class LoadTest extends TestCase
         $this->stageOn($owner, $tenant, $weld, 4080, 'in_progress');
 
         return [$owner, $tenant, $weld];
-    }
-
-    /**
-     * The order with one stage of the center, put into the status by id or
-     * by the preset key («in_progress» carries counts_for_load, «new» —
-     * in_queue, the flags of the defaults).
-     */
-    protected function stageOn(User $user, Tenant $tenant, WorkCenter $center, int $minutes, int|string $status): OrderStage
-    {
-        $statusId = is_int($status)
-            ? $status
-            : $tenant->orderStatuses()->where('key', $status)->firstOrFail()->getKey();
-
-        $order = $this->createOrder($user, $tenant, [
-            ['product_id' => Product::factory()->create(['tenant_id' => $tenant->id])->id, 'qty' => 1],
-        ]);
-
-        $order->update(['status_id' => $statusId]);
-
-        return OrderStage::factory()
-            ->forItem($order->items()->sole())
-            ->forCenter($center)
-            ->create(['planned_minutes' => $minutes]);
     }
 
     /**

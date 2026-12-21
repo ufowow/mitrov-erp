@@ -41,7 +41,9 @@ return [
 
     'price.margin_drop' => "<b>Маржа упала ниже порога</b>\nПодорожание «:name» на :percent %\nМаржа «:product_term»: :margin_percent %",
 
-    'digest.daily' => "<b>Утро :date</b>\nСоздано за вчера: :created_yesterday\nОтгружено за вчера: :shipped_yesterday\nСо сроком сегодня: :due_today\nМатериалов ниже минимума: :low_materials",
+    // Загрузка участков в дайджесте (спека addendum §7): «Сварка 85%,
+    // Покраска 120%», «—» — когда участков нет или мощность не задана.
+    'digest.daily' => "<b>Утро :date</b>\nСоздано за вчера: :created_yesterday\nОтгружено за вчера: :shipped_yesterday\nСо сроком сегодня: :due_today\nМатериалов ниже минимума: :low_materials\nУчастки: :center_load",
 
     // The financial part of the digest — only for the recipients with
     // finance.view_profit / products.view_cost (spec §15.1.4).

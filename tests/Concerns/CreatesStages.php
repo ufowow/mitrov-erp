@@ -5,6 +5,7 @@ namespace Tests\Concerns;
 use App\Models\AuditLog;
 use App\Models\Membership;
 use App\Models\Operation;
+use App\Models\OrderStage;
 use App\Models\Product;
 use App\Models\ProductLine;
 use App\Models\Tenant;
@@ -94,6 +95,29 @@ trait CreatesStages
             ->sole();
 
         $center->memberships()->attach($membership->id);
+    }
+
+    /**
+     * The order with one stage of the center, put into the status by id or
+     * by the preset key («in_progress» carries counts_for_load, «new» —
+     * in_queue, the flags of the defaults).
+     */
+    protected function stageOn(User $user, Tenant $tenant, WorkCenter $center, int $minutes, int|string $status): OrderStage
+    {
+        $statusId = is_int($status)
+            ? $status
+            : $tenant->orderStatuses()->where('key', $status)->firstOrFail()->getKey();
+
+        $order = $this->createOrder($user, $tenant, [
+            ['product_id' => Product::factory()->create(['tenant_id' => $tenant->id])->id, 'qty' => 1],
+        ]);
+
+        $order->update(['status_id' => $statusId]);
+
+        return OrderStage::factory()
+            ->forItem($order->items()->sole())
+            ->forCenter($center)
+            ->create(['planned_minutes' => $minutes]);
     }
 
     /** The last entry of the journal by the action. */

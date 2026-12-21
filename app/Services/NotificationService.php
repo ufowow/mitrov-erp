@@ -338,7 +338,10 @@ class NotificationService
         }
 
         return Notification::query()
-            ->where('dedup_key', 'like', $dedupKey.'%')
+            // Every row carries the recipient at the end ({key}:{user}), so
+            // the tail keeps «stage.ready:5» from matching «stage.ready:50:…»
+            // — the announcement of another stage (and another workspace).
+            ->where('dedup_key', 'like', $dedupKey.':%')
             ->where('status', '!=', Notification::STATUS_FAILED)
             ->exists();
     }

@@ -180,28 +180,33 @@ class WorkCenterLoadService
             if ($status->counts_for_load) {
                 $minutes['remaining'][$centerId] = ($minutes['remaining'][$centerId] ?? 0) + $value;
                 $minutes['stages'][$centerId] = ($minutes['stages'][$centerId] ?? 0) + 1;
-                $minutes['list'][$centerId][] = [
-                    'order_id' => $stage->order_id,
-                    'order_number' => (string) $stage->order?->number,
-                    'order_due_date' => $stage->order?->due_date?->toDateString(),
-                    'item_name' => $stage->item?->product?->name,
-                    'name' => $stage->name,
-                    'status' => $stage->status,
-                    'planned_minutes' => $value,
-                ];
             } elseif ($status->in_queue) {
                 $minutes['queue'][$centerId] = ($minutes['queue'][$centerId] ?? 0) + $value;
-                $minutes['list'][$centerId][] = [
-                    'order_id' => $stage->order_id,
-                    'order_number' => (string) $stage->order?->number,
-                    'order_due_date' => $stage->order?->due_date?->toDateString(),
-                    'item_name' => $stage->item?->product?->name,
-                    'name' => $stage->name,
-                    'status' => $stage->status,
-                    'planned_minutes' => $value,
-                ];
+            } else {
+                continue;
             }
+
+            // The stage behind the minutes (spec addendum §5.2): the queue
+            // of the center, sorted by the term of the order on return.
+            $minutes['list'][$centerId][] = [
+                'order_id' => $stage->order_id,
+                'order_number' => (string) $stage->order?->number,
+                'order_due_date' => $stage->order?->due_date?->toDateString(),
+                'item_name' => $stage->item?->product?->name,
+                'name' => $stage->name,
+                'status' => $stage->status,
+                'planned_minutes' => $value,
+            ];
         }
+
+        $lists = collect($minutes['list'])
+            ->map(fn (array $stages): array => collect($stages)
+                ->sortBy(fn (array $stage): string => $stage['order_due_date'] ?? '9999-12-31')
+                ->values()
+                ->all())
+            ->all();
+
+        $minutes['list'] = $lists;
 
         return $minutes;
     }

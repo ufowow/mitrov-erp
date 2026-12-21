@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Database\Factories\OrderStageFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class OrderStage extends Model
 {
+    /** @use HasFactory<OrderStageFactory> */
+    use HasFactory;
+
     public const STATUS_WAITING = 'waiting';
 
     public const STATUS_IN_PROGRESS = 'in_progress';

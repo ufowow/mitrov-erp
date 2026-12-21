@@ -76,7 +76,29 @@ class PresetTest extends TestCase
         $this->assertSame(StockMovement::REASON_PURCHASE, $movement->reason);
         $this->assertSame(50.0, (float) $movement->qty);
 
-        $this->assertSame(2, $tenant->operations()->where('is_system', false)->count());
+        // The sections of the workshop (stage 10, design §2): three centers of
+        // the metalworking set, one person of eight hours on a five-day week.
+        $centers = $tenant->workCenters()->orderBy('position')->get();
+        $this->assertSame(['Лазер', 'Сварка', 'Покраска'], $centers->pluck('name')->all());
+        $this->assertSame(['#0ea5e9', '#ef4444', '#22c55e'], $centers->pluck('color')->all());
+        $this->assertSame(1, $centers->firstWhere('name', 'Лазер')->workers_count);
+        $this->assertSame(8.0, (float) $centers->firstWhere('name', 'Лазер')->hours_per_day);
+        $this->assertSame([1, 2, 3, 4, 5], $centers->firstWhere('name', 'Сварка')->working_days);
+
+        // The operations are routed to the centers with the norm of the
+        // minutes (criterion №1: 0.05 min per cm of cut). The system «Работа»
+        // stays without a section.
+        $byName = $centers->keyBy('name');
+        $laser = $tenant->operations()->where('name', 'Лазерная резка')->sole();
+        $this->assertSame($byName['Лазер']->id, $laser->work_center_id);
+        $this->assertSame(0.05, $laser->minutes_per_unit);
+
+        $paint = $tenant->operations()->where('name', 'Порошковая покраска')->sole();
+        $this->assertSame($byName['Покраска']->id, $paint->work_center_id);
+        $this->assertSame(20.0, $paint->minutes_per_unit);
+
+        $this->assertNull($tenant->operations()->where('is_system', true)->sole()->work_center_id);
+        $this->assertSame(3, $tenant->operations()->where('is_system', false)->count());
     }
 
     public function test_auto_repair_preset_gives_its_own_statuses_terminology_and_samples(): void
@@ -136,6 +158,10 @@ class PresetTest extends TestCase
         // The template names follow the industry, the types stay fixed.
         $templates = $tenant->documentTemplates()->orderBy('type')->pluck('name', 'type');
         $this->assertSame('Заказ-наряд на оплату', $templates->get(DocumentTemplate::TYPE_INVOICE));
+
+        // The sections are a metalworking set (stage 10): the car service
+        // keeps the repair without them.
+        $this->assertSame(0, $tenant->workCenters()->count());
     }
 
     public function test_workspace_without_preset_gets_the_legacy_defaults(): void
@@ -157,6 +183,7 @@ class PresetTest extends TestCase
         // …and nothing the presets add: no terminology, no fields, no samples.
         $this->assertArrayNotHasKey('terminology', $tenant->settings ?? []);
         $this->assertSame(0, $tenant->customFieldDefs()->count());
+        $this->assertSame(0, $tenant->workCenters()->count());
         $this->assertSame(0, $tenant->products()->count());
         $this->assertSame(0, $tenant->materials()->count());
         $this->assertSame(0, $tenant->assets()->count());

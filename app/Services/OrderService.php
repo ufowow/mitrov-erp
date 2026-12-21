@@ -42,6 +42,7 @@ class OrderService
         protected DocumentTemplateService $documentTemplates,
         protected NotificationService $notifications,
         protected LimitService $limits,
+        protected StageGenerationService $stages,
     ) {}
 
     /**
@@ -78,6 +79,8 @@ class OrderService
                 'custom_fields' => $data['custom_fields'] ?? [],
             ]);
 
+            $items = [];
+
             foreach ($data['items'] as $item) {
                 $product = Product::query()->findOrFail((int) $item['product_id']);
                 $calculation = $this->calculator->calculate($product);
@@ -85,7 +88,7 @@ class OrderService
                 // Rule 1: the plan is frozen at the moment of creation, so later
                 // price changes of materials never rewrite old reports (the sale
                 // price is frozen with it).
-                $order->items()->create([
+                $items[] = $order->items()->create([
                     'product_id' => $product->id,
                     'qty' => (float) $item['qty'],
                     'unit_price' => $calculation['price'],
@@ -94,6 +97,12 @@ class OrderService
                     'plan_materials_cost' => $calculation['materials'],
                     'plan_operations_cost' => $calculation['operations'],
                 ]);
+            }
+
+            // The stages of the positions (stage 10, design §2): from the
+            // snapshots of the same transaction, before the order.created audit.
+            foreach ($items as $item) {
+                $this->stages->regenerate($item);
             }
 
             $this->audit->log('order.created', 'order', $order->id, [
@@ -260,6 +269,10 @@ class OrderService
             }
 
             $this->applyPlan($item, $item->product);
+
+            // The stages follow the new snapshot (stage 10, design §2): the
+            // started ones stay, the waiting are rebuilt (criterion 12).
+            $this->stages->regenerate($item);
             $count++;
         }
 

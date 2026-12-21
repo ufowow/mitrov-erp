@@ -23,7 +23,10 @@ use App\Services\OrderStatusService;
  * - order_statuses    — the statuses of the workspace (spec §4.3);
  * - document_templates— [type, name], the HTML body comes from DocumentTemplateService::defaults();
  * - custom_field_defs — the fields of the entities (spec §4.4);
- * - sample_*          — the real records of the examples (criterion 11.1).
+ * - sample_work_centers — the sections of the workshop (stage 10, design §2);
+ * - sample_*          — the real records of the examples (criterion 11.1); a
+ *                       sample operation names its section by `work_center`
+ *                       and carries the norm `minutes_per_unit`.
  */
 class IndustryPresets
 {
@@ -66,6 +69,7 @@ class IndustryPresets
             'order_statuses' => OrderStatusService::defaults(),
             'document_templates' => self::templateTypes(['Счёт на оплату', 'Акт выполненных работ']),
             'custom_field_defs' => [],
+            'sample_work_centers' => [],
             'sample_materials' => [],
             'sample_operations' => [],
             'sample_products' => [],
@@ -106,9 +110,18 @@ class IndustryPresets
                 ['name' => 'Лист 3 мм', 'unit' => 'м²', 'price' => 35000, 'stock_qty' => 20.0, 'min_stock_qty' => 5.0],
                 ['name' => 'Краска порошковая', 'unit' => 'кг', 'price' => 60000, 'stock_qty' => 10.0, 'min_stock_qty' => 2.0],
             ],
+            // The sections of the workshop (stage 10, design §2): the norms of
+            // the sample operations below give the stages of an order. Criterion
+            // №1: 0.05 min per cm of cut × 340 cm = 17 minutes of the stage.
+            'sample_work_centers' => [
+                ['name' => 'Лазер', 'color' => '#0ea5e9', 'workers_count' => 1, 'hours_per_day' => 8, 'working_days' => [1, 2, 3, 4, 5], 'position' => 1],
+                ['name' => 'Сварка', 'color' => '#ef4444', 'workers_count' => 1, 'hours_per_day' => 8, 'working_days' => [1, 2, 3, 4, 5], 'position' => 2],
+                ['name' => 'Покраска', 'color' => '#22c55e', 'workers_count' => 1, 'hours_per_day' => 8, 'working_days' => [1, 2, 3, 4, 5], 'position' => 3],
+            ],
             'sample_operations' => [
-                ['name' => 'Лазерная резка', 'unit' => 'см реза', 'price' => 1500],
-                ['name' => 'Порошковая покраска', 'unit' => 'изделие', 'price' => 250000],
+                ['name' => 'Лазерная резка', 'unit' => 'см реза', 'price' => 1500, 'work_center' => 'Лазер', 'minutes_per_unit' => 0.05],
+                ['name' => 'Сварка', 'unit' => 'шт', 'price' => 200000, 'work_center' => 'Сварка', 'minutes_per_unit' => 30],
+                ['name' => 'Порошковая покраска', 'unit' => 'изделие', 'price' => 250000, 'work_center' => 'Покраска', 'minutes_per_unit' => 20],
             ],
             'sample_products' => [
                 [
@@ -166,6 +179,9 @@ class IndustryPresets
                 ['name' => 'Масляный фильтр', 'unit' => 'шт', 'price' => 60000, 'stock_qty' => 10.0, 'min_stock_qty' => 4.0],
                 ['name' => 'Тормозные колодки', 'unit' => 'компл', 'price' => 250000, 'stock_qty' => 4.0, 'min_stock_qty' => 2.0],
             ],
+            // The sections are a metalworking set (stage 10): the car service
+            // keeps the repair without them.
+            'sample_work_centers' => [],
             'sample_operations' => [],
             'sample_products' => [
                 [

@@ -167,8 +167,10 @@ class UpdateHandler
 
     /**
      * The stages of the user's day (stage 10, design §7): the assigned ones
-     * and the waiting ones of the centers of his membership — the same
-     * predicate «Мои задания» uses. Without stages.view — nothing.
+     * and the waiting ones of the centers of his membership — the 'own'
+     * predicate of the board. The shipped orders leave the message with the
+     * board: only the orders outside a final status. Without stages.view —
+     * nothing.
      *
      * @return Collection<int, OrderStage>
      */
@@ -186,7 +188,9 @@ class UpdateHandler
 
         return OrderStage::query()
             ->with(['workCenter', 'item.product'])
-            ->whereHas('order', fn ($query) => $query->where('orders.tenant_id', $tenant->id))
+            ->whereHas('order', fn ($query) => $query
+                ->where('orders.tenant_id', $tenant->id)
+                ->whereHas('status', fn ($inner) => $inner->where('is_final', false)))
             ->where(fn ($query) => $query
                 ->where('assignee_id', $user->id)
                 ->orWhereIn('work_center_id', $centerIds))

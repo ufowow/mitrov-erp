@@ -63,7 +63,7 @@
                                     @if ($center !== null)
                                         <span class="inline-block h-3 w-3 shrink-0 rounded-full" style="background-color: {{ $center->color }}"></span>
                                     @endif
-                                    <span class="font-medium text-ink">{{ $center?->name ?? __('Назначено мне') }}</span>
+                                    <span class="font-medium text-ink">{{ $center?->name ?? ($own ? __('Назначено мне') : __('Прочее')) }}</span>
                                     @unless ($center?->is_active ?? true)
                                         <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-surface-hover text-ink-secondary">
                                             {{ __('Не активен') }}
@@ -98,6 +98,12 @@
                                                         @endif
 
                                                         <span class="mx-1">·</span>{{ __('план :minutes мин', ['minutes' => $stage['planned_minutes']]) }}
+
+                                                        {{-- Срок заказа (дизайн §6): просроченный — красным --}}
+                                                        @if ($stage['order_due_date'])
+                                                            @php($due = \Carbon\Carbon::parse($stage['order_due_date']))
+                                                            <span class="mx-1">·</span><span class="{{ $due->lt(now()->startOfDay()) ? 'text-status-danger font-medium' : '' }}">{{ __('до :date', ['date' => $due->format('d.m')]) }}</span>
+                                                        @endif
 
                                                         @if ($stage['actual_minutes'] !== null)
                                                             <span class="mx-1">·</span>{{ __('факт :minutes мин', ['minutes' => $stage['actual_minutes']]) }}

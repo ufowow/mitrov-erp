@@ -52,7 +52,7 @@ class StageController extends Controller
         abort_if($scope === null, 403);
 
         $base = OrderStage::query()
-            ->with(['order.status', 'item.product', 'workCenter.memberships', 'assignee'])
+            ->with(['order', 'item.product', 'workCenter.memberships', 'assignee'])
             ->whereHas('order', fn (Builder $query) => $this->whereOpenOrders($query, $tenant))
             // The 'own' scope (D6): the assignee or a member of the center —
             // the same predicate the gate checks. ?mine=1 narrows it for
@@ -111,6 +111,10 @@ class StageController extends Controller
             'closed' => $this->presentAll($closed, $user),
             'memberships' => $this->membershipsOf($tenant, $user),
             'mine' => $request->boolean('mine'),
+            // The label of the synthetic column differs: with the own view (or
+            // ?mine=1) everything outside is really assigned to the viewer —
+            // with the 'all' scope it is the rest of the workshop.
+            'own' => $own,
         ]);
     }
 
@@ -127,7 +131,9 @@ class StageController extends Controller
         abort_if($user?->scopeFor('stages.view') === null, 403);
 
         $mine = OrderStage::query()
-            ->with(['order.status', 'item.product', 'workCenter.memberships', 'assignee'])
+            // The tenant comes with the order: the strict-order check of the
+            // free stages reads the setting without a query per stage.
+            ->with(['order.tenant', 'item.product', 'workCenter.memberships', 'assignee'])
             ->where(function (Builder $query) use ($tenant, $user): void {
                 // Assigned to me while the work is open; a closed stage is
                 // the business of the order card.
@@ -292,19 +298,6 @@ class StageController extends Controller
             ->pluck('id')
             ->map(fn (mixed $id) => (int) $id)
             ->all();
-    }
-
-    /**
-     * The members of the workspace for the assignment select — with the
-     * assign right only: the rest of the screens needs no list.
-     */
-    protected function membershipsOf(Tenant $tenant, ?Authenticatable $user): Collection
-    {
-        if (! (bool) $user?->can('stages.assign')) {
-            return Collection::make();
-        }
-
-        return $tenant->memberships()->with('user')->orderBy('id')->get();
     }
 
     /**

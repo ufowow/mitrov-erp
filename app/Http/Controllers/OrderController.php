@@ -411,9 +411,7 @@ class OrderController extends Controller
             'stageChains' => $this->stageChains($order, $user, $stages),
             'stagesWithoutNorm' => $stages->where('planned_minutes', 0)->count(),
             'canStages' => $canStages,
-            'stageMemberships' => (bool) $user?->can('stages.assign')
-                ? $this->requireTenant()->memberships()->with('user')->orderBy('id')->get()
-                : collect(),
+            'stageMemberships' => $this->membershipsOf($this->requireTenant(), $user),
             'statuses' => $order->tenant->orderStatuses()->orderBy('position')->get(),
             'canEdit' => (bool) $user?->can('orders.edit', $order),
             'canDelete' => (bool) $user?->can('orders.delete'),

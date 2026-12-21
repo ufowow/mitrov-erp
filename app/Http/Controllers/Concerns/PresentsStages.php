@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Models\OrderStage;
+use App\Models\Tenant;
 use App\Support\StageAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Collection;
 
 /**
  * Presentation of a stage for the board, «Мои задания» and the production
@@ -59,5 +61,19 @@ trait PresentsStages
                 && (bool) $user?->can('stages.manage', $stage),
             'can_assign' => (bool) $user?->can('stages.assign'),
         ];
+    }
+
+    /**
+     * The members of the workspace for the assignment select — with the
+     * assign right only: the rest of the screens needs no list (the board,
+     * «Мои задания» and the order card share it).
+     */
+    protected function membershipsOf(Tenant $tenant, ?Authenticatable $user): Collection
+    {
+        if (! (bool) $user?->can('stages.assign')) {
+            return Collection::make();
+        }
+
+        return $tenant->memberships()->with('user')->orderBy('id')->get();
     }
 }

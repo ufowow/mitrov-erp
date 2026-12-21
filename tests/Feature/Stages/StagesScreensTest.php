@@ -56,6 +56,10 @@ class StagesScreensTest extends TestCase
 
         $worker = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
         $this->attachCenterMember($weld->workCenter, $worker);
+        // The foreign center is not empty — another executor works there: a
+        // broken own-predicate (a center with any member) would still leak it.
+        $other = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
+        $this->attachCenterMember($paint->workCenter, $other);
 
         $this->actAsMember($worker, $tenant)
             ->get('/stages')

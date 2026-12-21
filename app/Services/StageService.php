@@ -8,8 +8,10 @@ use App\Models\OrderStage;
 use App\Models\OrderStatus;
 use App\Models\User;
 use App\Support\AuditLogger;
+use App\Support\NotificationEvents;
 use App\Support\TenantSettings;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,10 +24,19 @@ use Illuminate\Validation\ValidationException;
  */
 class StageService
 {
+    /** The marks of the shop floor (design §7): the key for the dedup, the label for the message. */
+    protected const ACTIONS = [
+        'started' => 'начат',
+        'completed' => 'завершён',
+        'skipped' => 'пропущен',
+        'reopened' => 'возвращён в ожидание',
+    ];
+
     public function __construct(
         protected OrderService $orders,
         protected TenantSettings $settings,
         protected AuditLogger $audit,
+        protected NotificationService $notifications,
     ) {}
 
     /**
@@ -57,6 +68,9 @@ class StageService
                 $this->moveOnFlag($stage->order, 'auto_on_first_stage_start', $user);
             }
         });
+
+        // The mark of another hands (design §7): the assignee learns about it.
+        $this->notifyAssignee($stage, $user, 'started');
 
         return $stage;
     }
@@ -122,6 +136,12 @@ class StageService
             $this->moveWhenClosed($stage->order, $user);
         });
 
+        // The mark of another hands, then the stage the position moves onto
+        // (design §7) — both after the transaction, like the notifications of
+        // the statuses.
+        $this->notifyAssignee($stage, $user, 'completed');
+        $this->notifyOpened($stage);
+
         return $stage;
     }
 
@@ -167,6 +187,12 @@ class StageService
             $this->moveWhenClosed($stage->order, $user);
         });
 
+        // The mark of another hands, then the stage the position moves onto
+        // (design §7) — the skip opens the next one the same way the
+        // completion does.
+        $this->notifyAssignee($stage, $user, 'skipped');
+        $this->notifyOpened($stage);
+
         return $stage;
     }
 
@@ -198,6 +224,11 @@ class StageService
             $this->audit->log('stage.reopened', 'order_stage', $stage->id, $this->payload($stage));
         });
 
+        // The stage is back in the queue without an assignee (design §7): the
+        // members of the center learn about it. Not a new «ready» — the stage
+        // was announced when it opened, the reopen is only the mark.
+        $this->notifyMembers($stage, $user, 'reopened');
+
         return $stage;
     }
 
@@ -207,13 +238,164 @@ class StageService
      */
     public function assign(OrderStage $stage, User $user, Membership $assignee): OrderStage
     {
+        $old = $stage->assignee_id;
+
         $stage->update(['assignee_id' => $assignee->user_id]);
 
         $this->audit->log('stage.assigned', 'order_stage', $stage->id, $this->payload($stage) + [
             'assignee_id' => $assignee->user_id,
         ]);
 
+        // His stage — his message (design §7). The reassignment to the same
+        // person is not a new event, like with the tasks (§15.2).
+        if ((int) $old !== (int) $assignee->user_id && ($recipient = $assignee->user) !== null) {
+            $this->notifications->notify(
+                $stage->order->tenant,
+                NotificationEvents::STAGE_ASSIGNED,
+                $this->eventPayload($stage),
+                dedupKey: 'stage.assigned:'.$stage->getKey().':'.$this->today($stage->order),
+                url: route('stages.my'),
+                recipient: $recipient,
+                audience: false,
+            );
+        }
+
         return $stage;
+    }
+
+    /**
+     * The announcement of the stage the routing has opened (design §7): the
+     * members of its center get `stage.ready`. It is called by the generation
+     * (the stages a position starts with) and by the closing of the previous
+     * stage. The external stages belong to the contractor — not to our
+     * workshop.
+     */
+    public function notifyReady(OrderStage $stage): void
+    {
+        if ($stage->status !== OrderStage::STATUS_WAITING
+            || $stage->is_external
+            || $stage->workCenter === null
+            || $this->previousOpen($stage) !== null
+        ) {
+            return;
+        }
+
+        $this->notifications->notify(
+            $stage->order->tenant,
+            NotificationEvents::STAGE_READY,
+            $this->eventPayload($stage),
+            // One announcement per stage: the reopen does not repeat it, the
+            // rebuilt stages have new ids and are new stages.
+            dedupKey: 'stage.ready:'.$stage->getKey(),
+            url: route('stages.my'),
+            recipients: $this->centerMembers($stage),
+            audience: false,
+        );
+    }
+
+    /**
+     * The stages the transition has opened (design §7): the waiting ones the
+     * routing lets start — usually the one right behind the closed stage.
+     */
+    protected function notifyOpened(OrderStage $stage): void
+    {
+        if ($stage->order_item_id === null) {
+            return;
+        }
+
+        OrderStage::query()
+            ->where('order_item_id', $stage->order_item_id)
+            ->where('status', OrderStage::STATUS_WAITING)
+            ->ordered()
+            ->get()
+            ->each(fn (OrderStage $next) => $this->notifyReady($next));
+    }
+
+    /**
+     * The mark of another hands (design §7): the assignee learns about the
+     * start, the completion and the skip of HIS stage done by somebody else.
+     * The own marks stay quiet.
+     */
+    protected function notifyAssignee(OrderStage $stage, User $actor, string $action): void
+    {
+        $assignee = $stage->assignee;
+
+        // His own hands: the executor does not report to himself (design §7).
+        if ($assignee !== null && (int) $assignee->getKey() !== (int) $actor->getKey()) {
+            $this->notifyChanged($stage, $actor, $action, collect([$assignee]));
+        }
+    }
+
+    /**
+     * The mark without an assignee — the reopen (design §7): the executor is
+     * taken off with the marks, the members of the center are the ones who
+     * can take the stage back.
+     */
+    protected function notifyMembers(OrderStage $stage, User $actor, string $action): void
+    {
+        $this->notifyChanged($stage, $actor, $action, $this->centerMembers($stage));
+    }
+
+    /**
+     * The `stage.changed` rows (design §7): one per recipient, the dedup key
+     * keeps the repeated mark of the same kind quiet for the day.
+     *
+     * @param  Collection<int, User>  $recipients
+     */
+    protected function notifyChanged(OrderStage $stage, User $actor, string $action, Collection $recipients): void
+    {
+        if ($recipients->isEmpty()) {
+            return;
+        }
+
+        $this->notifications->notify(
+            $stage->order->tenant,
+            NotificationEvents::STAGE_CHANGED,
+            $this->eventPayload($stage) + [
+                'action' => self::ACTIONS[$action] ?? $action,
+                'actor' => (string) $actor->name,
+            ],
+            dedupKey: 'stage.changed:'.$stage->getKey().':'.$action.':'.$this->today($stage->order),
+            url: route('orders.show', $stage->order),
+            recipients: $recipients,
+            audience: false,
+        );
+    }
+
+    /**
+     * The users behind the members of the center of the stage: the personal
+     * recipients of the `stage.ready` and of the reopen mark.
+     *
+     * @return Collection<int, User>
+     */
+    protected function centerMembers(OrderStage $stage): Collection
+    {
+        if ($stage->workCenter === null) {
+            return Collection::make();
+        }
+
+        return $stage->workCenter->memberships()
+            ->with('user')
+            ->get()
+            ->map(fn (Membership $membership) => $membership->user)
+            ->filter()
+            ->values();
+    }
+
+    /** The payload of the stage events: the stage, its center and the order. */
+    protected function eventPayload(OrderStage $stage): array
+    {
+        return [
+            'name' => (string) $stage->name,
+            'center' => (string) ($stage->workCenter?->name ?? '—'),
+            'number' => (string) $stage->order?->number,
+        ];
+    }
+
+    /** The local date of the workspace — the day part of the dedup keys. */
+    protected function today(Order $order): string
+    {
+        return $this->settings->now($order->tenant)->toDateString();
     }
 
     /**

@@ -28,6 +28,14 @@ return [
 
     'task.assigned' => "<b>Новое задание</b>\n:title (:term №:number)",
 
+    // События этапов (этап 10, дизайн §7): «stage.ready» — участникам
+    // участка, «stage.assigned» и «stage.changed» — исполнителю.
+    'stage.ready' => "<b>Новый этап «:name» на участке «:center»</b>\n:term №:number",
+
+    'stage.assigned' => "<b>Этап «:name» назначен вам</b>\nУчасток: :center\n:term №:number",
+
+    'stage.changed' => "<b>Этап «:name»: :action</b>\nУчасток: :center\n:term №:number\nОтметил: :actor",
+
     // Перегрузка участка (этап 10, дизайн §4): раз в сутки на участок.
     'workcenter.overload' => "<b>Перегрузка участка «:name»</b>\nЗагрузка на :horizon дн.: :percent %\nОчередь до :queue_date",
 

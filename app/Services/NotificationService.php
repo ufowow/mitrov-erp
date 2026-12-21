@@ -49,6 +49,9 @@ class NotificationService
      * @param  bool  $audience  the audience with the 'all' scope gets it too
      *                          (the change of the status — yes, the personal
      *                          task of the assignee — no)
+     * @param  iterable<User>  $recipients  the personal recipients as a list
+     *                                      (the members of a work center) — the
+     *                                      same 'any scope' rule for each of them
      * @return int how many rows are created
      */
     public function notify(
@@ -60,6 +63,7 @@ class NotificationService
         ?User $recipient = null,
         bool $financial = false,
         bool $audience = true,
+        iterable $recipients = [],
     ): int {
         if (! NotificationEvents::exists($eventCode) || $this->isDuplicate($dedupKey)) {
             return 0;
@@ -70,7 +74,7 @@ class NotificationService
 
         $created = 0;
 
-        foreach ($this->recipients($tenant, $eventCode, $recipient, $financial, $audience) as $user) {
+        foreach ($this->recipients($tenant, $eventCode, $recipient, $financial, $audience, $recipients) as $user) {
             $created += $this->createFor($tenant, $user, $eventCode, $payload, $dedupKey, $financial);
         }
 
@@ -130,25 +134,36 @@ class NotificationService
      * rights of the catalog, the 'all' scope), the linked Telegram and the
      * subscription not «off». The financial messages go only to the users
      * with a financial right (§15.1.4).
+     *
+     * @param  iterable<User>  $recipients  the personal recipients as a list
      */
-    protected function recipients(Tenant $tenant, string $eventCode, ?User $recipient, bool $financial, bool $audience = true): Collection
+    protected function recipients(Tenant $tenant, string $eventCode, ?User $recipient, bool $financial, bool $audience = true, iterable $recipients = []): Collection
     {
         $permissions = NotificationEvents::permissions($eventCode);
 
+        // The personal recipients: the single assignee and the list of the
+        // center members — one and the same 'any scope' rule for both.
+        $personal = collect($recipients)
+            ->map(fn (User $user) => (int) $user->getKey())
+            ->when($recipient !== null, fn (Collection $ids) => $ids->push((int) $recipient->getKey()))
+            ->unique()
+            ->values();
+
         return $this->membersOf($tenant)
-            ->filter(function (User $user) use ($tenant, $permissions, $recipient, $financial, $audience, $eventCode) {
+            ->filter(function (User $user) use ($tenant, $permissions, $personal, $financial, $audience, $eventCode) {
                 // The audience gets the event with the 'all' scope; the
-                // personal recipient (the assignee) is allowed with any
-                // non-null scope — but only of the events of his right.
+                // personal recipients (the assignee, the center members) are
+                // allowed with any non-null scope — but only of the events of
+                // their right.
                 $scopes = collect($permissions)->map(
                     fn (string $code) => MemberAccess::scopeFor($user, $tenant->id, $code),
                 );
 
                 $granted = ($audience && $scopes->contains(fn (?string $scope) => $scope === 'all'))
-                    || ($recipient !== null && (int) $recipient->id === (int) $user->id && $scopes->contains(fn (?string $scope) => $scope !== null));
+                    || ($personal->contains((int) $user->id) && $scopes->contains(fn (?string $scope) => $scope !== null));
 
                 if ($permissions === []) {
-                    $granted = $audience || $recipient !== null;
+                    $granted = $audience || $personal->contains((int) $user->id);
                 }
 
                 if (! $granted) {

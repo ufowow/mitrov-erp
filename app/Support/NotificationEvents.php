@@ -31,9 +31,16 @@ class NotificationEvents
 
     public const TASK_ASSIGNED = 'task.assigned';
 
-    // The stage events (stage.ready, stage.assigned, stage.changed) — task 8
-    // of the stage 10 plan; here only the overload of a work center, which
-    // the load service (design §4) sends by its own schedule.
+    // The stage events (stage 10, design §7): the personal recipients — the
+    // members of the center (the ready stage, the reopen mark) and the
+    // assignee (the assignment, the marks of others). The right that lets a
+    // member take the stage is the one behind all three.
+    public const STAGE_READY = 'stage.ready';
+
+    public const STAGE_ASSIGNED = 'stage.assigned';
+
+    public const STAGE_CHANGED = 'stage.changed';
+
     public const WORKCENTER_OVERLOAD = 'workcenter.overload';
 
     public const PRICE_MARGIN_DROP = 'price.margin_drop';
@@ -94,6 +101,26 @@ class NotificationEvents
             self::TASK_ASSIGNED => [
                 'label' => 'Назначено задание',
                 'permissions' => ['tasks.view'],
+                'mode' => NotificationPref::MODE_INSTANT,
+                'financial' => false,
+            ],
+            // The stage events (stage 10, design §7): the members of the
+            // center and the assignee — the 'own' scope of stages.take.
+            self::STAGE_READY => [
+                'label' => 'Новый этап на участке',
+                'permissions' => ['stages.take'],
+                'mode' => NotificationPref::MODE_INSTANT,
+                'financial' => false,
+            ],
+            self::STAGE_ASSIGNED => [
+                'label' => 'Этап назначен исполнителю',
+                'permissions' => ['stages.take'],
+                'mode' => NotificationPref::MODE_INSTANT,
+                'financial' => false,
+            ],
+            self::STAGE_CHANGED => [
+                'label' => 'Отметка по этапу',
+                'permissions' => ['stages.take'],
                 'mode' => NotificationPref::MODE_INSTANT,
                 'financial' => false,
             ],

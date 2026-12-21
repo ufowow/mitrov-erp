@@ -27,6 +27,15 @@ class OrderStage extends Model
     public const STATUS_SKIPPED = 'skipped';
 
     /**
+     * The status of the fresh stages (design §1): the column defaults to
+     * «waiting», the model keeps the same — the just-generated stages report
+     * their status without a re-read (the notifications of the generation).
+     */
+    protected $attributes = [
+        'status' => self::STATUS_WAITING,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>

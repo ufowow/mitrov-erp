@@ -97,6 +97,18 @@ class StageGenerationService
             ]);
         }
 
+        // The stages the position starts with (stage 10, design §7): the
+        // members of the centers learn about the new work. Resolved lazily:
+        // StageService works through OrderService, which already holds this
+        // service — the constructor injection would be circular.
+        if ($result['created'] !== []) {
+            $lifecycle = app(StageService::class);
+
+            foreach ($result['created'] as $stage) {
+                $lifecycle->notifyReady($stage);
+            }
+        }
+
         return $result['mode'];
     }
 

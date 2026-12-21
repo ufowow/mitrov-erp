@@ -719,16 +719,23 @@ class OrderService
     /**
      * The composition snapshot of the creation moment (addendum №1 §2.3):
      * the copies of the names, the units and the current prices of the lines.
+     * The operation lines carry the section and the norm of the moment
+     * (stage 10, design §1) — the stages are generated from the snapshot.
      *
-     * @return list<array{line_type: string, ref_id: int|null, name: string, unit: string, qty: float, unit_price: int}>
+     * @return list<array{line_type: string, ref_id: int|null, name: string, unit: string, qty: float, unit_price: int, work_center_id?: int|null, work_center_name?: string|null, minutes_per_unit?: float|null}>
      */
     protected function planLines(Product $product): array
     {
+        // The lines are already loaded by both callers (the calculation and the
+        // recalculation); this only fills in the missing operation and its work
+        // center in two queries instead of the N+1.
+        $product->lines->loadMissing('operation.workCenter');
+
         return $product->lines
             ->map(function (ProductLine $line): array {
                 $reference = $line->line_type === ProductLine::TYPE_MATERIAL ? $line->material : $line->operation;
 
-                return [
+                $row = [
                     'line_type' => $line->line_type,
                     'ref_id' => $line->line_type === ProductLine::TYPE_MATERIAL ? $line->material_id : $line->operation_id,
                     'name' => $reference?->name ?? '',
@@ -736,6 +743,16 @@ class OrderService
                     'qty' => (float) $line->qty,
                     'unit_price' => (int) ($reference?->price ?? 0),
                 ];
+
+                if ($line->line_type === ProductLine::TYPE_OPERATION) {
+                    $row['work_center_id'] = $line->operation?->work_center_id;
+                    $row['work_center_name'] = $line->operation?->workCenter?->name;
+                    $row['minutes_per_unit'] = $line->operation?->minutes_per_unit !== null
+                        ? (float) $line->operation->minutes_per_unit
+                        : null;
+                }
+
+                return $row;
             })
             ->all();
     }

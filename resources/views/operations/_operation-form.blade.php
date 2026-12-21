@@ -8,6 +8,8 @@
     $suffix = $isCreate ? '-new' : '-'.$operation->id;
     $priceRub = old('price') !== null ? ((int) old('price')) / 100 : (($operation?->price ?? 0) / 100);
     $kind = old('kind', $operation?->kind ?? 'internal');
+    // Участок операции (этап 10): пустое значение — «Без участка», этап не создаётся.
+    $workCenterId = old('work_center_id', $operation?->work_center_id);
 @endphp
 
 <div class="border border-line rounded-lg p-4">
@@ -63,6 +65,27 @@
                     <option value="external" @selected($kind === 'external')>{{ __('Подрядчик') }}</option>
                 </select>
                 <x-input-error :messages="$errors->get('kind')" class="mt-2" />
+            </div>
+
+            <div>
+                <x-input-label for="operation-work-center{{ $suffix }}" :value="__('Участок')" />
+                <select id="operation-work-center{{ $suffix }}" name="work_center_id"
+                        class="block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm">
+                    <option value="" @selected(blank($workCenterId))>{{ __('Без участка') }}</option>
+                    @foreach ($workCenters as $workCenter)
+                        <option value="{{ $workCenter->id }}" @selected((string) $workCenterId === (string) $workCenter->id)>{{ $workCenter->name }}</option>
+                    @endforeach
+                </select>
+                {{-- Этап 10: операции с участком маршрутизируют заказ по цеху --}}
+                <p class="mt-1 text-xs text-ink-secondary">{{ __('Операция с участком создаёт этап заказа.') }}</p>
+                <x-input-error :messages="$errors->get('work_center_id')" class="mt-2" />
+            </div>
+
+            <div>
+                <x-input-label for="operation-minutes{{ $suffix }}" :value="__('Норма, мин/ед.')" />
+                <x-text-input id="operation-minutes{{ $suffix }}" name="minutes_per_unit" type="number" min="0" step="0.001"
+                              :value="old('minutes_per_unit', $operation?->minutes_per_unit)" class="block mt-1 w-full" autocomplete="off" />
+                <x-input-error :messages="$errors->get('minutes_per_unit')" class="mt-2" />
             </div>
 
             <div class="sm:col-span-2">

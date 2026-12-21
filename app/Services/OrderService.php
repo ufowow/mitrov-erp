@@ -703,8 +703,18 @@ class OrderService
             return;
         }
 
+        // The share is over `planned_minutes` — the minutes the stage reports
+        // are the share of the plan done; the rounded plan also keeps skip
+        // (which passes the planned minutes) from overshooting when the norms
+        // total below a whole minute.
+        $denominator = (float) $stage->planned_minutes;
+
+        if ($denominator <= 0.0) {
+            $denominator = $total;
+        }
+
         foreach ($lines as $line) {
-            $qty = (float) $stage->item->qty * (float) $line['qty'] * ($minutes / $total);
+            $qty = (float) $stage->item->qty * (float) $line['qty'] * ($minutes / $denominator);
             $unitPrice = (int) ($line['unit_price'] ?? 0);
 
             $stage->order->costFacts()->create([

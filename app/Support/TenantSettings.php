@@ -29,6 +29,9 @@ class TenantSettings
     /** The workspace time zone: the scheduler and the quiet hours (spec §15.4). */
     public const DEFAULT_TIMEZONE = 'Europe/Moscow';
 
+    /** The stages of a position open in order (stage 10, design §3). */
+    public const DEFAULT_STAGES_STRICT_ORDER = true;
+
     public function __construct(protected TenantContext $context) {}
 
     /**
@@ -98,6 +101,15 @@ class TenantSettings
     public function now(?Tenant $tenant = null): Carbon
     {
         return Carbon::now($this->timeZone($tenant));
+    }
+
+    /**
+     * The strict order of the stages of a position (stage 10, design §3): the
+     * next one opens after the previous is done — off by the setting.
+     */
+    public function stagesStrictOrder(?Tenant $tenant = null): bool
+    {
+        return (bool) ($this->settings($tenant)['stages.strict_order'] ?? self::DEFAULT_STAGES_STRICT_ORDER);
     }
 
     /**

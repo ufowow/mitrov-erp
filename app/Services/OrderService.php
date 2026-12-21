@@ -8,6 +8,7 @@ use App\Models\Material;
 use App\Models\Order;
 use App\Models\OrderCostFact;
 use App\Models\OrderItem;
+use App\Models\OrderStage;
 use App\Models\OrderStatus;
 use App\Models\Product;
 use App\Models\ProductLine;
@@ -639,8 +640,23 @@ class OrderService
                 continue;
             }
 
+            // The operations routed to a work center are recorded by the
+            // completion of the stage (stage 10, design §3 D4) — the write-off
+            // skips them: a stage not closed yet means the work is not accepted.
+            $staged = collect($item->plan_lines ?? [])
+                ->filter(fn (array $line): bool => ($line['line_type'] ?? '') === ProductLine::TYPE_OPERATION
+                    && ($line['work_center_id'] ?? null) !== null
+                    && ($line['minutes_per_unit'] ?? null) !== null)
+                ->pluck('ref_id')
+                ->map(fn (mixed $id): int => (int) $id)
+                ->all();
+
             foreach ($product->lines as $line) {
                 if ($line->line_type !== ProductLine::TYPE_OPERATION || $line->operation === null) {
+                    continue;
+                }
+
+                if (in_array((int) $line->operation_id, $staged, true)) {
                     continue;
                 }
 
@@ -662,6 +678,89 @@ class OrderService
                 ]);
             }
         }
+    }
+
+    /**
+     * The facts of a completed stage (stage 10, design §3 D4): the operations
+     * of the snapshot routed to the center of the stage, at the price and the
+     * unit of the snapshot — the work followed the frozen plan, not the live
+     * tech card. The minutes of the stage go into the hours of the operation;
+     * the operations of one center share them by their part of the plan.
+     */
+    public function recordStageFacts(OrderStage $stage, float $minutes, User $user): void
+    {
+        $lines = $this->stageLines($stage)
+            ->filter(fn (array $line): bool => ($line['minutes_per_unit'] ?? null) !== null)
+            ->values();
+
+        $norms = $lines->map(
+            fn (array $line): float => (float) $line['qty'] * (float) $line['minutes_per_unit'] * (float) $stage->item->qty,
+        );
+        $total = (float) $norms->sum();
+
+        if ($total <= 0.0) {
+            return;
+        }
+
+        foreach ($lines as $index => $line) {
+            $qty = $minutes * ($norms[$index] / $total) / 60;
+            $unitPrice = (int) ($line['unit_price'] ?? 0);
+
+            $stage->order->costFacts()->create([
+                'order_item_id' => $stage->item->id,
+                'line_type' => ProductLine::TYPE_OPERATION,
+                'ref_id' => $line['ref_id'],
+                'name' => (string) ($line['name'] ?? ''),
+                'unit' => (string) ($line['unit'] ?? ''),
+                'qty' => $qty,
+                'unit_price' => $unitPrice,
+                'amount' => $this->calculator->lineCost($qty, $unitPrice),
+                'source' => OrderCostFact::SOURCE_STAGE,
+                'recorded_at' => now(),
+                'recorded_by' => $user->id,
+            ]);
+        }
+    }
+
+    /**
+     * The cleanup after a reopened stage (stage 10, design §3 D5): the fact
+     * rows of its operations — the next completion records them again.
+     */
+    public function deleteStageFacts(OrderStage $stage): void
+    {
+        $references = $this->stageLines($stage)
+            ->pluck('ref_id')
+            ->filter()
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all();
+
+        if ($references === []) {
+            return;
+        }
+
+        $stage->order->costFacts()
+            ->where('source', OrderCostFact::SOURCE_STAGE)
+            ->where('order_item_id', $stage->order_item_id)
+            ->whereIn('ref_id', $references)
+            ->delete();
+    }
+
+    /**
+     * The operation lines of the snapshot routed to the work center of the
+     * stage (design §1): the source of both the facts of a completed stage
+     * and the cleanup after a reopened one.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    protected function stageLines(OrderStage $stage): Collection
+    {
+        if ($stage->item === null || $stage->work_center_id === null) {
+            return collect();
+        }
+
+        return collect($stage->item->plan_lines ?? [])
+            ->filter(fn (array $line): bool => ($line['line_type'] ?? '') === ProductLine::TYPE_OPERATION
+                && (int) ($line['work_center_id'] ?? 0) === (int) $stage->work_center_id);
     }
 
     /**

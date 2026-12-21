@@ -14,6 +14,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StageController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TelegramLinkController;
@@ -251,6 +252,25 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:tasks.complete,task')->name('tasks.complete');
     Route::post('/tasks/{task}/assign', [TaskController::class, 'assign'])
         ->middleware('can:tasks.assign')->name('tasks.assign');
+
+    // Stages of the orders (stage 10, design §3): the lifecycle actions. The
+    // board is not gated by `can:` at the route level beyond stages.view — the
+    // 'own' scope filters it. Start and take need the take right, skip and
+    // reopen the manage one, the assignment — assign.
+    Route::get('/stages', [StageController::class, 'index'])
+        ->middleware('can:stages.view')->name('stages.index');
+    Route::post('/stages/{stage}/take', [StageController::class, 'take'])
+        ->middleware('can:stages.take,stage')->name('stages.take');
+    Route::post('/stages/{stage}/start', [StageController::class, 'start'])
+        ->middleware('can:stages.take,stage')->name('stages.start');
+    Route::post('/stages/{stage}/complete', [StageController::class, 'complete'])
+        ->middleware('can:stages.complete,stage')->name('stages.complete');
+    Route::post('/stages/{stage}/skip', [StageController::class, 'skip'])
+        ->middleware('can:stages.manage')->name('stages.skip');
+    Route::post('/stages/{stage}/reopen', [StageController::class, 'reopen'])
+        ->middleware('can:stages.manage')->name('stages.reopen');
+    Route::post('/stages/{stage}/assign', [StageController::class, 'assign'])
+        ->middleware('can:stages.assign')->name('stages.assign');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

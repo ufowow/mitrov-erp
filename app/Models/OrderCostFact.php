@@ -19,6 +19,9 @@ class OrderCostFact extends Model
     /** Recorded automatically by the write-off trigger. */
     public const SOURCE_WRITEOFF = 'writeoff';
 
+    /** Recorded by the completion of a stage of the order (stage 10, design §3). */
+    public const SOURCE_STAGE = 'stage';
+
     /** Corrected by a human (the source of the row does not change, see DECISIONS). */
     public const SOURCE_MANUAL = 'manual';
 

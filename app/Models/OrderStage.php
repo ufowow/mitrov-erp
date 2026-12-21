@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\OrderStageFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -85,5 +86,15 @@ class OrderStage extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assignee_id');
+    }
+
+    /**
+     * The routing order of the stages of a position (design §2): the position,
+     * the equal ones — by id, the positions repeat after a partial rebuild
+     * (the review of the generation task).
+     */
+    public function scopeOrdered(Builder $query): Builder
+    {
+        return $query->orderBy('position')->orderBy('id');
     }
 }

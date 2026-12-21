@@ -3,16 +3,12 @@
 namespace Tests\Feature\Stages;
 
 use App\Models\AuditLog;
-use App\Models\Operation;
 use App\Models\OrderStage;
-use App\Models\Product;
 use App\Models\ProductLine;
-use App\Models\Tenant;
-use App\Models\User;
-use App\Models\WorkCenter;
 use App\Services\StageGenerationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesOrders;
+use Tests\Concerns\CreatesStages;
 use Tests\Concerns\CreatesWorkspace;
 use Tests\TestCase;
 
@@ -24,7 +20,7 @@ use Tests\TestCase;
  */
 class GenerationTest extends TestCase
 {
-    use CreatesOrders, CreatesWorkspace, RefreshDatabase;
+    use CreatesOrders, CreatesStages, CreatesWorkspace, RefreshDatabase;
 
     /** Criterion 1: 0.05 min per cm of cut × 340 cm = 17 minutes of the stage. */
     public function test_the_laser_norm_of_the_preset_gives_the_stage_minutes(): void
@@ -355,77 +351,9 @@ class GenerationTest extends TestCase
         $this->assertSame([], $audit->diff['work_centers']);
     }
 
-    /**
-     * The workspace of the metalworking preset (spec §7): the owner with his
-     * membership and the samples of the industry — the centers and the «Стол».
-     *
-     * @return array{0: User, 1: Tenant}
-     */
-    protected function workspaceWithPreset(string $name = 'Цех', string $preset = 'metalworking'): array
-    {
-        $user = User::factory()->create();
-
-        $this->actingAs($user)
-            ->post('/tenants', ['name' => $name, 'industry_preset' => $preset])
-            ->assertRedirect();
-
-        return [$user, Tenant::query()->where('name', $name)->sole()];
-    }
-
-    protected function center(Tenant $tenant, string $name): WorkCenter
-    {
-        return WorkCenter::query()->create(['tenant_id' => $tenant->id, 'name' => $name]);
-    }
-
-    /**
-     * An operation of the tech card, routed to the center with the norm; the
-     * nulls give the operation of the legacy kind — without a stage.
-     */
-    protected function operation(Tenant $tenant, ?WorkCenter $center, string $name, ?float $minutes, string $unit = 'шт'): Operation
-    {
-        return $tenant->operations()->create([
-            'name' => $name,
-            'unit' => $unit,
-            'price' => 50000,
-            'kind' => Operation::KIND_INTERNAL,
-            'is_active' => true,
-            'work_center_id' => $center?->id,
-            'minutes_per_unit' => $minutes,
-        ]);
-    }
-
-    /**
-     * The product with the given operations: [operation, qty] pairs, one line
-     * each, the positions in the order given.
-     *
-     * @param  list<array{0: Operation, 1: float}>  $lines
-     */
-    protected function product(Tenant $tenant, array $lines): Product
-    {
-        $product = Product::factory()->create([
-            'tenant_id' => $tenant->id,
-            'name' => 'Стол',
-            'markup_percent' => 0,
-        ]);
-
-        foreach ($lines as $position => [$operation, $qty]) {
-            $product->lines()->create([
-                'line_type' => ProductLine::TYPE_OPERATION,
-                'operation_id' => $operation->id,
-                'qty' => $qty,
-                'position' => $position,
-            ]);
-        }
-
-        return $product;
-    }
-
     /** The last entry of the regeneration (the creation wrote its own one). */
     protected function lastStageAudit(): AuditLog
     {
-        return AuditLog::query()
-            ->where('action', 'order.stages_regenerated')
-            ->orderByDesc('id')
-            ->firstOrFail();
+        return $this->lastAudit('order.stages_regenerated');
     }
 }

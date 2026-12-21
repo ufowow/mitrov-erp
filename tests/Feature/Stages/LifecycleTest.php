@@ -135,8 +135,8 @@ class LifecycleTest extends TestCase
         $this->assertSame(3.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
     }
 
-    /** The skip closes the stage without the facts of the operations (no write-off). */
-    public function test_skip_closes_the_stage_without_the_facts(): void
+    /** The skip writes the facts by the planned minutes (design §3): the cost of the position must not sink. */
+    public function test_skip_writes_the_facts_by_the_planned_minutes(): void
     {
         [$owner, $tenant] = $this->createWorkspace();
         [$order, , $weld] = $this->weldedOrder($owner, $tenant);
@@ -152,15 +152,35 @@ class LifecycleTest extends TestCase
         $this->assertSame(OrderStage::STATUS_SKIPPED, $weld->status);
         $this->assertNotNull($weld->finished_at);
         $this->assertSame('Каркас пришёл вареным', $weld->note);
+        // The measured time is not written: the stage was not worked on.
         $this->assertNull($weld->actual_minutes);
-        // The work is not accepted — no fact of the operations, the material stays written off.
-        $this->assertSame(0, OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->count());
+        // The fact goes by the plan: 2 × 30 min = 60 min = 1 hour (design §3).
+        $fact = OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole();
+        $this->assertSame(1.0, (float) $fact->qty);
+        $this->assertSame($order->id, $fact->order_id);
+        // The material stays written off once.
         $this->assertSame(1, StockMovement::query()->count());
 
         // The only stage of the order is closed — the order goes to «Готов».
         $this->assertSame('ready', $order->fresh()->status->key);
 
         $this->assertSame('skipped', $this->lastAudit('stage.skipped')->diff['status']);
+    }
+
+    /** The skip works from the waiting stage too: the facts go by the plan, no start needed. */
+    public function test_a_waiting_stage_is_skipped_with_the_planned_facts(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [$order, , $weld] = $this->weldedOrder($owner, $tenant);
+
+        $this->actAsMember($owner, $tenant)
+            ->postJson("/stages/{$weld->id}/skip")->assertOk();
+
+        $this->assertSame(OrderStage::STATUS_SKIPPED, $weld->fresh()->status);
+        $this->assertNull($weld->fresh()->started_at);
+        // 2 × 30 min = 1 hour, even though nobody took the stage.
+        $this->assertSame(1.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
+        $this->assertSame('ready', $order->fresh()->status->key);
     }
 
     /** Criterion 6 (D5): the reopen resets the marks and takes the facts back. */

@@ -116,8 +116,9 @@ class StageService
     }
 
     /**
-     * The stage is not done and not accepted (design §3): the facts of the
-     * operations are not written — the write-off of the work does not happen.
+     * The stage is not done (design §3): the facts of the operations go by
+     * the planned minutes — the cost of the position must not sink because
+     * the work happened elsewhere or turned out unnecessary.
      */
     public function skip(OrderStage $stage, User $user, ?string $note = null): OrderStage
     {
@@ -135,6 +136,10 @@ class StageService
                 'finished_at' => now(),
                 'note' => $note ?? $stage->note,
             ]);
+
+            // The planned minutes instead of the measured ones (D4): the
+            // stage without a norm gives no facts, like on the completion.
+            $this->orders->recordStageFacts($stage, (float) $stage->planned_minutes, $user);
 
             $this->audit->log('stage.skipped', 'order_stage', $stage->id, $this->payload($stage));
 

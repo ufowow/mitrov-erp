@@ -99,6 +99,30 @@ class SettingsController extends Controller
     }
 
     /**
+     * The production settings (stage 10, design §6): the load horizon of the
+     * workshop in the working days and the strict order of the stages. The
+     * checkbox always writes the flag — the off has to be storable, the
+     * default (on) is only for the workspaces without the key.
+     */
+    public function updateStageSettings(Request $request): RedirectResponse
+    {
+        $tenant = $this->requireTenant();
+
+        $data = $request->validate([
+            'load_horizon_days' => ['required', 'integer', 'min:1', 'max:30'],
+            'strict_order' => ['nullable', 'boolean'],
+        ]);
+
+        $settings = $tenant->settings ?? [];
+        $settings['stages.load_horizon_days'] = (int) $data['load_horizon_days'];
+        $settings['stages.strict_order'] = $request->boolean('strict_order');
+
+        $tenant->update(['settings' => $settings]);
+
+        return redirect()->route('settings.edit')->with('success', __('Настройки производства сохранены.'));
+    }
+
+    /**
      * The requisites of the workshop for the documents (the bank, the INN…):
      * they live in `tenants.settings['requisites']` and are substituted into
      * the documents by the {{tenant.*}} placeholders. Empty fields are not

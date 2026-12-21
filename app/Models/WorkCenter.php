@@ -89,4 +89,24 @@ class WorkCenter extends Model
     {
         return [1 => 'Пн', 2 => 'Вт', 3 => 'Ср', 4 => 'Чт', 5 => 'Пт', 6 => 'Сб', 7 => 'Вс'];
     }
+
+    /**
+     * The working days as a label for the screens: the solid run — «Пн–Пт»,
+     * the broken list — through the comma. One place for the settings list
+     * and the workshop screen.
+     */
+    public function daysLabel(): string
+    {
+        $names = self::dayNames();
+        $days = array_values(array_filter($this->workingDays(), fn (int $day): bool => isset($names[$day])));
+        sort($days);
+
+        if ($days === []) {
+            return '—';
+        }
+
+        return $days === range($days[0], $days[count($days) - 1])
+            ? $names[$days[0]].'–'.$names[$days[count($days) - 1]]
+            : implode(', ', array_map(fn (int $day): string => $names[$day], $days));
+    }
 }

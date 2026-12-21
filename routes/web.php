@@ -24,6 +24,7 @@ use App\Http\Controllers\Tenant\InvitationController;
 use App\Http\Controllers\Tenant\RoleController;
 use App\Http\Controllers\Tenant\TenantController;
 use App\Http\Controllers\WorkCenterController;
+use App\Http\Controllers\WorkshopController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -85,6 +86,9 @@ Route::middleware('auth')->group(function () {
     // Чат закупок (этап 16): id общего чата мастерской для заявок.
     Route::patch('/settings/telegram-chat', [SettingsController::class, 'updateTelegramChat'])
         ->middleware('can:settings.manage')->name('settings.telegram');
+    // Производство (этап 10, дизайн §6): горизонт загрузки и строгий порядок этапов.
+    Route::patch('/settings/stages', [SettingsController::class, 'updateStageSettings'])
+        ->middleware('can:settings.manage')->name('settings.stages');
     Route::post('/settings/fields', [SettingsController::class, 'storeField'])
         ->middleware('can:settings.manage')->name('settings.fields.store');
     Route::patch('/settings/fields/{field}', [SettingsController::class, 'updateField'])
@@ -158,6 +162,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/work-centers/{workCenter}/members', [WorkCenterController::class, 'syncMembers'])
             ->name('workcenters.members');
     });
+
+    // The workshop screen (stage 10, design §6): the load of the centers —
+    // the picture of the capacities, not the management of them.
+    Route::get('/workshop', [WorkshopController::class, 'index'])
+        ->middleware('can:capacity.view')->name('workshop.index');
 
     // Products and services with the tech card (spec §4.2, §8.2).
     Route::post('/products/calculate', [ProductController::class, 'calculate'])

@@ -9,6 +9,8 @@
         ...(Auth::user()?->can('tasks.view') ? [['key' => 'tasks', 'label' => 'Задания', 'href' => route('tasks.index'), 'active' => request()->routeIs('tasks.index')]] : []),
         // Производство (этап 10): доска этапов — только с правом stages.view.
         ...(Auth::user()?->can('stages.view') ? [['key' => 'stages', 'label' => 'Производство', 'href' => route('stages.index'), 'active' => request()->routeIs('stages.index')]] : []),
+        // Цех (этап 10): загрузка участков — с правом capacity.view.
+        ...(Auth::user()?->can('capacity.view') ? [['key' => 'workshop', 'label' => 'Цех', 'href' => route('workshop.index'), 'active' => request()->routeIs('workshop.index')]] : []),
         // «Мои задания» — own-исполнителям: назначенное им и свободные этапы их участков.
         ...(Auth::user()?->scopeFor('stages.view') === \App\Models\Permission::SCOPE_OWN ? [['key' => 'stages-my', 'label' => 'Мои задания', 'href' => route('stages.my'), 'active' => request()->routeIs('stages.my')]] : []),
         ['key' => 'clients', 'label' => 'Клиенты', 'href' => route('clients.index'), 'active' => request()->routeIs('clients.index')],

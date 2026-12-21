@@ -36,6 +36,12 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M10.125 2.25h-4.5c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125v-9M10.125 2.25A1.125 1.125 0 019 3.375m1.125-1.125h2.25m5.25 7.5l-2.25 2.25-1.125-1.125M6.75 12h.75v.75h-.75V12zm0 3h.75v.75h-.75V15zm0 3h.75v.75h-.75V18z" />
         </svg>
         @break
+    @case('workshop')
+        {{-- Цех (этап 10): загрузка участков — спидометр мощности --}}
+        <svg class="{{ $attributes->get('class', 'h-5 w-5') }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4.5 2.25M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        @break
     @case('stock')
         <svg class="{{ $attributes->get('class', 'h-5 w-5') }}" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
             <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />

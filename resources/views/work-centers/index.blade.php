@@ -7,20 +7,7 @@
 
     @php
         // Участки цеха (этап 10, дизайн §6): маршрутизация этапов заказов по участкам.
-        // Сокращения дней — из номера ISO (1 — Пн … 7 — Вс); сплошной отрезок — «Пн–Пт».
-        $dayNames = App\Models\WorkCenter::dayNames();
-        $daysLabel = function (array $days) use ($dayNames) {
-            $sorted = array_values(array_filter(array_map('intval', $days), fn (int $day): bool => isset($dayNames[$day])));
-            sort($sorted);
-
-            if ($sorted === []) {
-                return '—';
-            }
-
-            return $sorted === range($sorted[0], $sorted[count($sorted) - 1])
-                ? $dayNames[$sorted[0]].'–'.$dayNames[$sorted[count($sorted) - 1]]
-                : implode(', ', array_map(fn (int $day): string => $dayNames[$day], $sorted));
-        };
+        // Дни недели и смена — методы участка (один источник для списка и экрана «Цех»).
         $shiftLabel = fn (App\Models\WorkCenter $center) => $center->workers_count.' чел × '
             .rtrim(rtrim(number_format((float) $center->hours_per_day, 2, '.', ''), '0'), '.').' ч';
         // После ошибки валидации панель создания снова открыта, чтобы были видны
@@ -81,7 +68,7 @@
                                     </div>
 
                                     <div class="mt-1 text-xs text-ink-secondary">
-                                        {{ $shiftLabel($center) }} · {{ $daysLabel($center->working_days ?? []) }}
+                                        {{ $shiftLabel($center) }} · {{ $center->daysLabel() }}
                                     </div>
                                 </div>
 

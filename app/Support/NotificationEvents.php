@@ -31,6 +31,11 @@ class NotificationEvents
 
     public const TASK_ASSIGNED = 'task.assigned';
 
+    // The stage events (stage.ready, stage.assigned, stage.changed) — task 8
+    // of the stage 10 plan; here only the overload of a work center, which
+    // the load service (design §4) sends by its own schedule.
+    public const WORKCENTER_OVERLOAD = 'workcenter.overload';
+
     public const PRICE_MARGIN_DROP = 'price.margin_drop';
 
     public const DIGEST_DAILY = 'digest.daily';
@@ -89,6 +94,14 @@ class NotificationEvents
             self::TASK_ASSIGNED => [
                 'label' => 'Назначено задание',
                 'permissions' => ['tasks.view'],
+                'mode' => NotificationPref::MODE_INSTANT,
+                'financial' => false,
+            ],
+            // The overload of a work center (stage 10, design §4): the load
+            // above 100 % — once a day per center, the dedup key adds the date.
+            self::WORKCENTER_OVERLOAD => [
+                'label' => 'Перегрузка участка',
+                'permissions' => ['capacity.view'],
                 'mode' => NotificationPref::MODE_INSTANT,
                 'financial' => false,
             ],

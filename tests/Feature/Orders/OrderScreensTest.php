@@ -5,7 +5,6 @@ namespace Tests\Feature\Orders;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\Product;
-use App\Models\Task;
 use App\Services\DocumentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -14,7 +13,7 @@ use Tests\Concerns\CreatesWorkspace;
 use Tests\TestCase;
 
 /**
- * HTML screens of orders and tasks (spec §8.1): indicators on top of the list,
+ * HTML screens of orders (spec §8.1): indicators on top of the list,
  * the creation form, the card with the status change and the shortage warnings.
  * The money of an order is on the screen only with the 'all' scope of
  * orders.view — executors see their orders without any money (criterion 11.5).
@@ -43,61 +42,18 @@ class OrderScreensTest extends TestCase
             ->assertSee('5 750,00') // total of the order, kopecks → rubles
             ->assertSee('4 750,00') // balance due
             ->assertSee('Новый заказ')
-            ->assertSee(route('orders.show', $order->id))
-            ->assertSee(route('tasks.index'));
+            ->assertSee(route('orders.show', $order->id));
     }
 
-    public function test_tasks_entry_points_follow_the_view_right(): void
+    public function test_send_button_is_a_submit_button(): void
     {
-        // Фидбек п. 6: у Менеджера из пресета нет tasks.view — пункт меню и кнопка
-        // «Задания» вели на 403; без права они не рендерятся.
-        [$owner, $tenant] = $this->createWorkspace();
-        $manager = $this->addMember($tenant, $this->roleByName($tenant, 'Менеджер'));
-        $executor = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
-
-        $this->actAsMember($manager, $tenant)
-            ->get('/orders')
-            ->assertOk()
-            ->assertDontSee(route('tasks.index'));
-
-        $this->actAsMember($executor, $tenant)
-            ->get('/orders')
-            ->assertOk()
-            ->assertDontSee(route('tasks.index'));
-
-        // Владелец право имеет — пункт и кнопка на месте, «Взять» сабмитится формой.
-        $this->actAsMember($owner, $tenant)
-            ->get('/orders')
-            ->assertOk()
-            ->assertSee(route('tasks.index'));
-
-        $this->actAsMember($owner, $tenant)
-            ->get('/tasks')
-            ->assertOk()
-            // Пояснение, что такое задания (фидбек п. 6).
-            ->assertSee('менеджер создаёт его в карточке заказа')
-            ->assertSee('создайте задание из карточки заказа');
-    }
-
-    public function test_take_and_send_buttons_are_submit_buttons(): void
-    {
-        // Фидбек п. 6: «Взять» и «Отправить» раньше рендерились type="button" —
-        // формы не отправлялись.
+        // Фидбек п. 6: «Отправить» рендерился type="button" — форма не отправлялась.
         Storage::fake('local');
         [$owner, $tenant] = $this->createWorkspace();
         [$product] = $this->createPricedProduct($tenant);
         $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], [
             'assignee_id' => $owner->id,
         ]);
-        $task = $this->actAsMember($owner, $tenant)
-            ->postJson('/tasks', ['order_id' => $order->id, 'title' => 'Проверить швы'])
-            ->assertCreated()
-            ->json('data.id');
-
-        $this->actAsMember($owner, $tenant)
-            ->get('/tasks')
-            ->assertOk()
-            ->assertSee('type="submit"', false);
 
         app(DocumentService::class)->generate(
             $order,
@@ -304,92 +260,7 @@ class OrderScreensTest extends TestCase
             ->assertDontSee('Удалить заказ');
     }
 
-    public function test_order_card_tasks_take_and_complete(): void
-    {
-        [$owner, $tenant] = $this->createWorkspace();
-        [$product] = $this->createPricedProduct($tenant);
-        $executor = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
-        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], [
-            'assignee_id' => $executor->id,
-        ]);
-
-        $this->actAsMember($owner, $tenant)
-            ->post('/tasks', ['order_id' => $order->id, 'title' => 'Покраска каркаса'])
-            ->assertRedirect(route('tasks.index'))
-            ->assertSessionHas('success');
-
-        $task = Task::query()->sole();
-
-        $this->actAsMember($owner, $tenant)
-            ->get("/orders/{$order->id}")
-            ->assertOk()
-            ->assertSee('Покраска каркаса')
-            ->assertSee('свободно')
-            ->assertSee(route('tasks.take', $task->id));
-
-        $this->actAsMember($executor, $tenant)
-            ->get("/orders/{$order->id}")
-            ->assertOk()
-            ->assertSee(route('tasks.take', $task->id))
-            ->assertDontSee('Новое задание');
-
-        // Take from the HTML button, then complete.
-        $this->actAsMember($executor, $tenant)
-            ->post("/tasks/{$task->id}/take")
-            ->assertRedirect(route('tasks.index'))
-            ->assertSessionHas('success');
-
-        $this->actAsMember($executor, $tenant)
-            ->get("/orders/{$order->id}")
-            ->assertOk()
-            ->assertSee(route('tasks.complete', $task->id));
-
-        $this->actAsMember($executor, $tenant)
-            ->post("/tasks/{$task->id}/complete")
-            ->assertRedirect(route('tasks.index'))
-            ->assertSessionHas('success');
-
-        $this->assertSame('done', $task->fresh()->status);
-    }
-
-    public function test_tasks_screen_renders_for_owner_and_executor(): void
-    {
-        [$owner, $tenant] = $this->createWorkspace();
-        [$product] = $this->createPricedProduct($tenant);
-        $executor = $this->addMember($tenant, $this->roleByName($tenant, 'Исполнитель'));
-        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]], [
-            'assignee_id' => $executor->id,
-        ]);
-        $task = $this->actAsMember($owner, $tenant)
-            ->postJson('/tasks', ['order_id' => $order->id, 'title' => 'Проверить швы', 'assignee_id' => $executor->id])
-            ->assertCreated()
-            ->json('data.id');
-
-        $this->actAsMember($owner, $tenant)
-            ->get('/tasks')
-            ->assertOk()
-            ->assertSee('Задания мастерской')
-            ->assertSee('Проверить швы')
-            ->assertSee(route('orders.show', $order->id));
-
-        // The executor takes the task into work, both see the complete button.
-        $this->actAsMember($executor, $tenant)->post("/tasks/{$task}/take")->assertRedirect(route('tasks.index'));
-
-        $this->actAsMember($owner, $tenant)
-            ->get('/tasks')
-            ->assertOk()
-            ->assertSee('В работе')
-            ->assertSee(route('tasks.complete', $task));
-
-        $this->actAsMember($executor, $tenant)
-            ->get('/tasks')
-            ->assertOk()
-            ->assertSee('Проверить швы')
-            ->assertSee('В работе')
-            ->assertSee(route('tasks.complete', $task));
-    }
-
-    public function test_navigation_links_to_orders_and_tasks(): void
+    public function test_navigation_links_to_orders(): void
     {
         [$owner, $tenant] = $this->createWorkspace();
         [$product] = $this->createPricedProduct($tenant);
@@ -397,8 +268,7 @@ class OrderScreensTest extends TestCase
         $this->actAsMember($owner, $tenant)
             ->get('/orders')
             ->assertOk()
-            ->assertSee(route('orders.index'), false)
-            ->assertSee(route('tasks.index'), false);
+            ->assertSee(route('orders.index'), false);
     }
 
     public function test_board_is_rendered_by_statuses_with_cards(): void

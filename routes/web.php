@@ -14,14 +14,16 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\StageController;
 use App\Http\Controllers\StockController;
-use App\Http\Controllers\TaskController;
 use App\Http\Controllers\TelegramLinkController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\Tenant\EmployeeController;
 use App\Http\Controllers\Tenant\InvitationController;
 use App\Http\Controllers\Tenant\RoleController;
 use App\Http\Controllers\Tenant\TenantController;
+use App\Http\Controllers\WorkCenterController;
+use App\Http\Controllers\WorkshopController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -83,6 +85,9 @@ Route::middleware('auth')->group(function () {
     // Чат закупок (этап 16): id общего чата мастерской для заявок.
     Route::patch('/settings/telegram-chat', [SettingsController::class, 'updateTelegramChat'])
         ->middleware('can:settings.manage')->name('settings.telegram');
+    // Производство (этап 10, дизайн §6): горизонт загрузки и строгий порядок этапов.
+    Route::patch('/settings/stages', [SettingsController::class, 'updateStageSettings'])
+        ->middleware('can:settings.manage')->name('settings.stages');
     Route::post('/settings/fields', [SettingsController::class, 'storeField'])
         ->middleware('can:settings.manage')->name('settings.fields.store');
     Route::patch('/settings/fields/{field}', [SettingsController::class, 'updateField'])
@@ -145,6 +150,22 @@ Route::middleware('auth')->group(function () {
         ->middleware('can:operations.edit')->name('operations.update');
     Route::delete('/operations/{operation}', [OperationController::class, 'destroy'])
         ->middleware('can:operations.edit')->name('operations.destroy');
+
+    // Work centers of the workshop (stage 10, design §6): the settings screen
+    // — the whole group needs workcenters.manage.
+    Route::middleware('can:workcenters.manage')->group(function (): void {
+        Route::get('/work-centers', [WorkCenterController::class, 'index'])->name('workcenters.index');
+        Route::post('/work-centers', [WorkCenterController::class, 'store'])->name('workcenters.store');
+        Route::patch('/work-centers/{workCenter}', [WorkCenterController::class, 'update'])->name('workcenters.update');
+        Route::delete('/work-centers/{workCenter}', [WorkCenterController::class, 'destroy'])->name('workcenters.destroy');
+        Route::post('/work-centers/{workCenter}/members', [WorkCenterController::class, 'syncMembers'])
+            ->name('workcenters.members');
+    });
+
+    // The workshop screen (stage 10, design §6): the load of the centers —
+    // the picture of the capacities, not the management of them.
+    Route::get('/workshop', [WorkshopController::class, 'index'])
+        ->middleware('can:capacity.view')->name('workshop.index');
 
     // Products and services with the tech card (spec §4.2, §8.2).
     Route::post('/products/calculate', [ProductController::class, 'calculate'])
@@ -229,16 +250,28 @@ Route::middleware('auth')->group(function () {
     Route::get('/reports', [ReportController::class, 'index'])
         ->middleware('can:finance.reports')->name('reports.index');
 
-    // Tasks of executors: take and complete (spec §8.1, §6.3). The list is not
-    // gated by `can:` — the 'own' scope filters it in the controller.
-    Route::get('/tasks', [TaskController::class, 'index'])->name('tasks.index');
-    Route::post('/tasks', [TaskController::class, 'store'])
-        ->middleware('can:tasks.assign')->name('tasks.store');
-    Route::post('/tasks/{task}/take', [TaskController::class, 'take'])->name('tasks.take');
-    Route::post('/tasks/{task}/complete', [TaskController::class, 'complete'])
-        ->middleware('can:tasks.complete,task')->name('tasks.complete');
-    Route::post('/tasks/{task}/assign', [TaskController::class, 'assign'])
-        ->middleware('can:tasks.assign')->name('tasks.assign');
+    // Stages of the orders (stage 10, design §3): the lifecycle actions. The
+    // board is not gated by `can:` at the route level beyond stages.view — the
+    // 'own' scope filters it. Start and take need the take right, skip and
+    // reopen the manage one, the assignment — assign.
+    Route::get('/stages', [StageController::class, 'index'])
+        ->middleware('can:stages.view')->name('stages.index');
+    // «Мои задания» (этап 10, дизайн §6): the screen filters by the user
+    // itself — the route needs the viewing right only.
+    Route::get('/stages/my', [StageController::class, 'my'])
+        ->middleware('can:stages.view')->name('stages.my');
+    Route::post('/stages/{stage}/take', [StageController::class, 'take'])
+        ->middleware('can:stages.take,stage')->name('stages.take');
+    Route::post('/stages/{stage}/start', [StageController::class, 'start'])
+        ->middleware('can:stages.take,stage')->name('stages.start');
+    Route::post('/stages/{stage}/complete', [StageController::class, 'complete'])
+        ->middleware('can:stages.complete,stage')->name('stages.complete');
+    Route::post('/stages/{stage}/skip', [StageController::class, 'skip'])
+        ->middleware('can:stages.manage')->name('stages.skip');
+    Route::post('/stages/{stage}/reopen', [StageController::class, 'reopen'])
+        ->middleware('can:stages.manage')->name('stages.reopen');
+    Route::post('/stages/{stage}/assign', [StageController::class, 'assign'])
+        ->middleware('can:stages.assign')->name('stages.assign');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

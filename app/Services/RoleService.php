@@ -33,7 +33,6 @@ class RoleService
                 'orders.edit' => 'all',
                 'orders.delete' => 'all',
                 'orders.change_status' => 'all',
-                'tasks.assign' => 'all',
                 'clients.view' => 'all',
                 'clients.edit' => 'all',
                 'products.view' => 'all',
@@ -43,19 +42,28 @@ class RoleService
                 'documents.view' => 'all',
                 'documents.generate' => 'all',
                 'documents.send' => 'all',
+                // Производство (этап 10)
+                'stages.view' => 'all',
+                'stages.assign' => 'all',
+                'stages.manage' => 'all',
+                'capacity.view' => 'all',
+                'workcenters.manage' => 'all',
             ]],
             ['name' => 'Исполнитель', 'is_owner' => false, 'permissions' => [
                 'orders.view' => 'own',
                 'orders.change_status' => 'own',
-                'tasks.view' => 'own',
-                'tasks.take' => 'own',
-                'tasks.complete' => 'own',
+                // Производство (этап 10)
+                'stages.view' => 'own',
+                'stages.take' => 'own',
+                'stages.complete' => 'own',
             ]],
             ['name' => 'Кладовщик', 'is_owner' => false, 'permissions' => [
                 'orders.view' => 'all',
                 'stock.view' => 'all',
                 'stock.edit' => 'all',
                 'stock.receive' => 'all',
+                // Производство (этап 10)
+                'stages.view' => 'all',
             ]],
             ['name' => 'Бухгалтер', 'is_owner' => false, 'permissions' => [
                 'orders.view' => 'all',
@@ -63,6 +71,8 @@ class RoleService
                 'finance.view_cost' => 'all',
                 'finance.view_profit' => 'all',
                 'finance.reports' => 'all',
+                // Производство (этап 10)
+                'stages.view' => 'all',
             ]],
         ];
     }

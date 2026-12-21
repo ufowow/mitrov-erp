@@ -3,9 +3,12 @@
 namespace Tests\Feature\Orders;
 
 use App\Models\AuditLog;
+use App\Models\Operation;
 use App\Models\OrderCostFact;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\Tenant;
+use App\Models\WorkCenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesOrders;
 use Tests\Concerns\CreatesWorkspace;
@@ -177,5 +180,80 @@ class PlanFactTest extends TestCase
 
         $this->assertSame(1, OrderCostFact::query()->count());
         $this->assertSame(0, StockMovement::query()->count());
+    }
+
+    /**
+     * Stage 10 (design §1): the operation lines of the snapshot carry the work
+     * center and the norm of the creation moment — the stages are generated
+     * from the snapshot, not from the live tech card.
+     */
+    public function test_the_plan_snapshot_keeps_the_work_center_and_the_norm(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $center = WorkCenter::query()->create(['tenant_id' => $tenant->id, 'name' => 'Сварка']);
+        [$product, $weld] = $this->productWithWelding($tenant, $center);
+
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 2]]);
+
+        $lines = collect($order->items()->sole()->plan_lines);
+
+        $weldLine = $lines->firstWhere('ref_id', $weld->id);
+
+        $this->assertSame($center->id, $weldLine['work_center_id']);
+        $this->assertSame('Сварка', $weldLine['work_center_name']);
+        $this->assertSame(30.0, (float) $weldLine['minutes_per_unit']);
+
+        // The «Работа» operation has no center: the keys are there, the stage is not.
+        $workLine = $lines->firstWhere('ref_id', $this->workOperation($tenant)->id);
+
+        $this->assertArrayHasKey('work_center_id', $workLine);
+        $this->assertNull($workLine['work_center_id']);
+        $this->assertNull($workLine['work_center_name']);
+        $this->assertNull($workLine['minutes_per_unit']);
+    }
+
+    public function test_the_operation_norm_edit_does_not_move_the_frozen_snapshot(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $center = WorkCenter::query()->create(['tenant_id' => $tenant->id, 'name' => 'Сварка']);
+        [$product, $weld] = $this->productWithWelding($tenant, $center);
+        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 2]]);
+
+        $frozen = $order->items()->sole()->plan_lines;
+
+        // The norm of the tech card changes after the creation (rule 1): the
+        // accepted order keeps the plan of its moment.
+        $weld->update(['minutes_per_unit' => 99]);
+        $center->update(['name' => 'Сварка 2']);
+
+        $this->assertSame($frozen, $order->items()->sole()->plan_lines);
+        $this->assertSame(
+            30.0,
+            (float) collect($order->items()->sole()->plan_lines)->firstWhere('ref_id', $weld->id)['minutes_per_unit'],
+        );
+    }
+
+    /**
+     * A product with the welded operation at the center and the «Работа» hours.
+     *
+     * @return array{0: Product, 1: Operation}
+     */
+    protected function productWithWelding(Tenant $tenant, WorkCenter $center): array
+    {
+        $weld = $tenant->operations()->create([
+            'name' => 'Сварка каркаса',
+            'unit' => 'шт',
+            'price' => 50000,
+            'kind' => 'internal',
+            'is_active' => true,
+            'work_center_id' => $center->id,
+            'minutes_per_unit' => 30,
+        ]);
+
+        $product = Product::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Стол', 'markup_percent' => 0]);
+        $this->addOperationLine($product, $weld->id, 2);
+        $this->addWorkLine($product, $tenant, 1);
+
+        return [$product, $weld];
     }
 }

@@ -64,4 +64,13 @@ class OrderItem extends Model
     {
         return $this->hasMany(OrderCostFact::class);
     }
+
+    /**
+     * The stages of the position (stage 10, design §1): generated from the
+     * plan snapshot, one at most per work center.
+     */
+    public function stages(): HasMany
+    {
+        return $this->hasMany(OrderStage::class, 'order_item_id');
+    }
 }

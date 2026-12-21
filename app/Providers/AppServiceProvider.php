@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Models\Document;
+use App\Models\OrderStage;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Telegram\HttpTelegramTransport;
 use App\Services\Telegram\TelegramTransport;
 use App\Support\PermissionCatalog;
+use App\Support\StageAccess;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Database\Eloquent\Model;
@@ -72,6 +74,20 @@ class AppServiceProvider extends ServiceProvider
             return $role !== null
                 && ($role->scopeFor('roles.manage') !== null || $role->scopeFor('users.manage') !== null);
         });
+
+        // The 'own' scope of the stages (stage 10, D6) is not a column of the
+        // record — the assignee or a member of its work center. Without the
+        // record the screens (the board, the card) resolve by the scope only,
+        // like the generic definitions do for 'all'.
+        foreach (['stages.view', 'stages.take', 'stages.complete'] as $code) {
+            $gate->define($code, function (User $user, ?OrderStage $stage = null) use ($code): bool {
+                return match ($user->scopeFor($code)) {
+                    Permission::SCOPE_ALL => true,
+                    Permission::SCOPE_OWN => $stage === null || StageAccess::allows($stage, $user),
+                    default => false,
+                };
+            });
+        }
     }
 
     /**

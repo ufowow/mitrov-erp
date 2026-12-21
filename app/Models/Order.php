@@ -100,11 +100,6 @@ class Order extends Model
             ->where('reason', StockMovement::REASON_ORDER_WRITEOFF);
     }
 
-    public function tasks(): HasMany
-    {
-        return $this->hasMany(Task::class);
-    }
-
     public function documents(): HasMany
     {
         return $this->hasMany(Document::class);

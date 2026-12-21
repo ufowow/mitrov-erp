@@ -22,6 +22,7 @@ class NotificationDigestService
         protected NotificationService $notifications,
         protected OrderService $orders,
         protected StockService $stock,
+        protected WorkCenterLoadService $centers,
         protected TenantSettings $settings,
     ) {}
 
@@ -58,6 +59,7 @@ class NotificationDigestService
             'shipped_yesterday' => (string) $shipped,
             'due_today' => $this->dueToday($tenant, $now),
             'low_materials' => (string) $lowMaterials,
+            'center_load' => $this->centerLoad($tenant),
         ];
 
         $yesterday = $this->report($tenant, $now);
@@ -103,6 +105,23 @@ class NotificationDigestService
             ->get()
             ->map(fn (Order $order) => '№'.$order->number.($order->client?->name !== null ? ' — '.$order->client->name : ''))
             ->all();
+    }
+
+    /**
+     * The load of the centers in one line (spec addendum §7): «Сварка 85%,
+     * Покраска 120%» — only the loaded ones, above zero. The free center and
+     * the one without the capacity give no percent — nothing to announce;
+     * the line is «—» over an empty list.
+     */
+    protected function centerLoad(Tenant $tenant): string
+    {
+        $parts = $this->centers->forTenant($tenant)
+            ->filter(fn (array $center): bool => $center['load_percent'] !== null && $center['load_percent'] > 0)
+            ->map(fn (array $center): string => $center['name'].' '.$center['load_percent'].'%')
+            ->values()
+            ->all();
+
+        return $parts === [] ? '—' : implode(', ', $parts);
     }
 
     protected function createdYesterday(Tenant $tenant, Carbon $now): int

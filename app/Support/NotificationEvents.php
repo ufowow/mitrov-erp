@@ -8,8 +8,8 @@ use App\Models\NotificationPref;
  * Catalog of the notification events (spec §15.2): for every event — the
  * rights that define the recipients (any of them), the default subscription
  * mode and the financial flag. The MVP list is smaller than the catalog:
- * `task.changed`, `order.unpaid_after_shipment`, `digest.weekly` are
- * postponed (see DECISIONS).
+ * `order.unpaid_after_shipment`, `digest.weekly` are postponed
+ * (see DECISIONS).
  */
 class NotificationEvents
 {
@@ -29,7 +29,17 @@ class NotificationEvents
 
     public const STOCK_WRITEOFF_SHORTAGE = 'stock.writeoff_shortage';
 
-    public const TASK_ASSIGNED = 'task.assigned';
+    // The stage events (stage 10, design §7): the personal recipients — the
+    // members of the center (the ready stage, the reopen mark) and the
+    // assignee (the assignment, the marks of others). The right that lets a
+    // member take the stage is the one behind all three.
+    public const STAGE_READY = 'stage.ready';
+
+    public const STAGE_ASSIGNED = 'stage.assigned';
+
+    public const STAGE_CHANGED = 'stage.changed';
+
+    public const WORKCENTER_OVERLOAD = 'workcenter.overload';
 
     public const PRICE_MARGIN_DROP = 'price.margin_drop';
 
@@ -85,10 +95,31 @@ class NotificationEvents
                 'mode' => NotificationPref::MODE_INSTANT,
                 'financial' => false,
             ],
-            // The assignee of the task (the 'own' scope of tasks.view).
-            self::TASK_ASSIGNED => [
-                'label' => 'Назначено задание',
-                'permissions' => ['tasks.view'],
+            // The stage events (stage 10, design §7): the members of the
+            // center and the assignee — the 'own' scope of stages.take.
+            self::STAGE_READY => [
+                'label' => 'Новый этап на участке',
+                'permissions' => ['stages.take'],
+                'mode' => NotificationPref::MODE_INSTANT,
+                'financial' => false,
+            ],
+            self::STAGE_ASSIGNED => [
+                'label' => 'Этап назначен исполнителю',
+                'permissions' => ['stages.take'],
+                'mode' => NotificationPref::MODE_INSTANT,
+                'financial' => false,
+            ],
+            self::STAGE_CHANGED => [
+                'label' => 'Отметка по этапу',
+                'permissions' => ['stages.take'],
+                'mode' => NotificationPref::MODE_INSTANT,
+                'financial' => false,
+            ],
+            // The overload of a work center (stage 10, design §4): the load
+            // above 100 % — once a day per center, the dedup key adds the date.
+            self::WORKCENTER_OVERLOAD => [
+                'label' => 'Перегрузка участка',
+                'permissions' => ['capacity.view'],
                 'mode' => NotificationPref::MODE_INSTANT,
                 'financial' => false,
             ],

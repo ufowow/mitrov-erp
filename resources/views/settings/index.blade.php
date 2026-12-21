@@ -122,6 +122,41 @@
                 </form>
             </div>
 
+            {{-- Блок «Производство» (этап 10, дизайн §6): горизонт загрузки участков и строгий порядок этапов --}}
+            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                <h3 class="font-semibold text-lg text-ink">{{ __('Производство') }}</h3>
+
+                <form method="POST" action="{{ route('settings.stages') }}"
+                      class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 sm:items-start">
+                    @csrf
+                    @method('PATCH')
+
+                    <div>
+                        <x-input-label for="setting-horizon" :value="__('Горизонт загрузки, рабочие дни')" />
+                        <x-text-input id="setting-horizon" name="load_horizon_days" type="number" min="1" max="30" step="1"
+                                      class="block mt-1 w-full"
+                                      :value="old('load_horizon_days', $settings['stages.load_horizon_days'] ?? \App\Support\TenantSettings::DEFAULT_LOAD_HORIZON_DAYS)" />
+                        <x-input-error :messages="$errors->get('load_horizon_days')" class="mt-2" />
+                    </div>
+
+                    <div class="sm:col-span-2 lg:col-span-3">
+                        <label class="flex items-center gap-1.5 text-sm text-ink">
+                            <input type="hidden" name="strict_order" value="0">
+                            <input type="checkbox" name="strict_order" value="1" @checked((bool) old('strict_order', $settings['stages.strict_order'] ?? \App\Support\TenantSettings::DEFAULT_STAGES_STRICT_ORDER))
+                                   class="rounded border-line-input bg-surface-card text-brand-orange focus:ring-brand" />
+                            {{ __('Строгий порядок этапов') }}
+                        </label>
+                        <p class="mt-1 text-xs text-ink-secondary">
+                            {{ __('Этап позиции открывается после завершения предыдущего; право «управление этапами» обходит порядок.') }}
+                        </p>
+                    </div>
+
+                    <div class="sm:col-span-2 lg:col-span-3">
+                        <x-primary-button>{{ __('Сохранить производство') }}</x-primary-button>
+                    </div>
+                </form>
+            </div>
+
             {{-- Блок «Реквизиты»: подставляются в документы плейсхолдерами {{tenant.*}} (счет, акт) --}}
             <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
                 <h3 class="font-semibold text-lg text-ink">{{ __('Реквизиты') }}</h3>

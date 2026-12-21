@@ -5,9 +5,27 @@ namespace App\Services;
 use App\Models\OrderStatus;
 use App\Models\Tenant;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class OrderStatusService
 {
+    /**
+     * The stage flags by the preset key (stage 10, D7): «Новый» waits in the
+     * queue, «В работе» loads the workshop and is reached by the first stage
+     * start, «Готов» — when every stage is done. The single source for the
+     * defaults and for the backfill of the existing tenants.
+     *
+     * @return array<string, array{counts_for_load?: bool, in_queue?: bool, auto_on_first_stage_start?: bool, auto_on_all_stages_done?: bool}>
+     */
+    public static function stageFlags(): array
+    {
+        return [
+            'new' => ['in_queue' => true],
+            'in_progress' => ['counts_for_load' => true, 'auto_on_first_stage_start' => true],
+            'ready' => ['auto_on_all_stages_done' => true],
+        ];
+    }
+
     /**
      * Default statuses of the metalworking preset (spec §7), created with
      * every new workspace. They stay fully editable by the user afterwards.
@@ -35,10 +53,21 @@ class OrderStatusService
     public function createDefaults(Tenant $tenant, ?array $statuses = null): array
     {
         return DB::transaction(function () use ($tenant, $statuses): array {
-            return array_map(
-                fn (array $status) => $tenant->orderStatuses()->create($status),
-                $statuses ?? self::defaults(),
-            );
+            // The stage flags exist only after the stage 10 migration: the
+            // legacy backfill (2026_12_15) creates the defaults on the
+            // schema without them (D7). The keys of the preset statuses are
+            // stable, so the flag update is safe for any set.
+            $stageFlags = Schema::hasColumn('order_statuses', 'in_queue') ? self::stageFlags() : [];
+
+            return array_map(function (array $status) use ($tenant, $stageFlags): OrderStatus {
+                $created = $tenant->orderStatuses()->create($status);
+
+                if (isset($stageFlags[$status['key']])) {
+                    $created->update($stageFlags[$status['key']]);
+                }
+
+                return $created;
+            }, $statuses ?? self::defaults());
         });
     }
 

@@ -4,10 +4,11 @@ namespace App\Services\Telegram;
 
 use App\Models\Membership;
 use App\Models\Order;
-use App\Models\Task;
+use App\Models\OrderStage;
 use App\Models\User;
 use App\Support\MemberAccess;
 use App\Support\TenantSettings;
+use Illuminate\Support\Collection;
 
 /**
  * The commands of the bot (spec §15.6): /start with the token, /stop, /help,
@@ -104,8 +105,8 @@ class UpdateHandler
     }
 
     /**
-     * «/today»: the orders with the term today and the open tasks of the
-     * user. Without the right of orders.view — the tasks only.
+     * «/today»: the orders with the term today and the stages of the user's
+     * day (assigned ones and the free ones of his centers).
      */
     protected function today(string $chatId, ?User $user): void
     {
@@ -137,20 +138,53 @@ class UpdateHandler
             }
         }
 
-        $tasks = Task::query()
-            ->whereHas('order', fn ($query) => $query->where('orders.tenant_id', $tenant->id))
-            ->where('assignee_id', $user->id)
-            ->where('status', '!=', Task::STATUS_DONE)
-            ->orderBy('id')
-            ->get();
-
         $text = $lines === [] ? __('telegram.today_empty') : __('telegram.today_header')."\n".implode("\n", $lines);
 
-        if ($tasks->isNotEmpty()) {
-            $text .= "\n\n".__('telegram.tasks_header')."\n".$tasks->map(fn (Task $task) => '- '.$task->title)->implode("\n");
+        $stages = $this->stagesOf($member, $user);
+
+        if ($stages->isNotEmpty()) {
+            $text .= "\n\n".__('telegram.stages_header')."\n".$stages
+                ->map(fn (OrderStage $stage) => '- '.($stage->workCenter?->name ?? $stage->name)
+                    .': '.($stage->item?->product?->name ?? $stage->name)
+                    .' × '.rtrim(rtrim(number_format((float) $stage->item?->qty, 3, '.', ''), '0'), '.'))
+                ->implode("\n");
         }
 
         $this->send($chatId, $text);
+    }
+
+    /**
+     * The stages of the user's day (stage 10, design §7): the assigned ones
+     * and the waiting ones of the centers of his membership — the 'own'
+     * predicate of the board. The shipped orders leave the message with the
+     * board: only the orders outside a final status. Without stages.view —
+     * nothing.
+     *
+     * @return Collection<int, OrderStage>
+     */
+    protected function stagesOf(Membership $member, User $user): Collection
+    {
+        if (MemberAccess::scope($member->role, 'stages.view') === null) {
+            return Collection::make();
+        }
+
+        $tenant = $member->tenant;
+
+        $centerIds = $tenant->workCenters()
+            ->whereHas('memberships', fn ($query) => $query->where('memberships.user_id', $user->id))
+            ->pluck('id');
+
+        return OrderStage::query()
+            ->with(['workCenter', 'item.product'])
+            ->whereHas('order', fn ($query) => $query
+                ->where('orders.tenant_id', $tenant->id)
+                ->whereHas('status', fn ($inner) => $inner->where('is_final', false)))
+            ->where(fn ($query) => $query
+                ->where('assignee_id', $user->id)
+                ->orWhereIn('work_center_id', $centerIds))
+            ->whereIn('status', [OrderStage::STATUS_WAITING, OrderStage::STATUS_IN_PROGRESS])
+            ->ordered()
+            ->get();
     }
 
     /**

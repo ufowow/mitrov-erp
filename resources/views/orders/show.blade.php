@@ -6,7 +6,6 @@
     $orderTerm = term('order', 'Заказ');
     $overdue = $order['due_date'] !== null && $order['due_date'] < $today;
     $selectClass = 'block mt-1 w-full border-line-input bg-surface-card text-ink focus:border-brand focus:ring-brand rounded-md shadow-sm';
-    $taskStatuses = ['todo' => 'Ожидает', 'in_progress' => 'В работе', 'done' => 'Готово'];
     // Количество как на складе: 2.500 → «2,5», 4.000 → «4».
     $qty = fn ($value) => rtrim(rtrim(number_format((float) $value, 3, ',', ' '), '0'), ',');
 @endphp
@@ -276,65 +275,60 @@
                 @endif
             </div>
 
-            <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
-                <h3 class="font-semibold text-lg text-ink">{{ __('Задания') }}</h3>
+            {{-- Производство (этап 10, дизайн §6): цепочки этапов позиций --}}
+            @if ($canStages && count($stageChains) > 0)
+                @php
+                    $stageLabels = App\Models\OrderStage::statusLabels();
+                    $stageBadges = App\Models\OrderStage::statusBadges();
+                @endphp
+                <div class="p-4 sm:p-8 bg-surface-card shadow sm:rounded-lg">
+                    <h3 class="font-semibold text-lg text-ink">{{ __('Производство') }}</h3>
 
-                @if ($canAssign)
-                    <form method="POST" action="{{ route('tasks.store') }}" class="mt-3 flex flex-wrap items-end gap-3">
-                        @csrf
-                        <input type="hidden" name="order_id" value="{{ $order['id'] }}">
+                    @if ($stagesWithoutNorm > 0)
+                        <p class="mt-3 p-3 rounded-lg bg-status-warning/10 text-status-warning text-sm">
+                            {{ trans_choice('У :count этапа не задана норма времени|У :count этапов не задана норма времени|У :count этапов не задана норма времени', $stagesWithoutNorm) }}
+                        </p>
+                    @endif
 
-                        <div class="grow max-w-md">
-                            <x-input-label for="task-title" :value="__('Новое задание')" />
-                            <x-text-input id="task-title" name="title" class="block mt-1 w-full" required
-                                          placeholder="{{ __('Например: покраска каркаса') }}" />
-                            <x-input-error :messages="$errors->get('title')" class="mt-2" />
-                        </div>
+                    @foreach ($stageChains as $chain)
+                        <h4 class="mt-4 text-sm font-semibold text-ink-secondary">
+                            {{ __('Позиция') }}: {{ $chain['item_name'] }} × {{ $qty($chain['item_qty']) }}
+                        </h4>
 
-                        <x-primary-button class="mb-0.5">{{ __('Добавить') }}</x-primary-button>
-                    </form>
-                @endif
+                        <ul class="mt-2 space-y-2">
+                            @foreach ($chain['stages'] as $stage)
+                                <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            @if ($stage['work_center_color'])
+                                                <span class="inline-block h-3 w-3 shrink-0 rounded-full" style="background-color: {{ $stage['work_center_color'] }}"></span>
+                                            @endif
 
-                @if (empty($tasks))
-                    <p class="mt-4 text-sm text-ink-secondary">{{ __('Заданий пока нет') }}</p>
-                @else
-                    <ul class="mt-4 space-y-2">
-                        @foreach ($tasks as $task)
-                            <li class="flex flex-col gap-3 rounded-lg border border-line bg-surface-card px-4 py-3 shadow-sm transition ease-in-out duration-150 hover:border-brand-orange hover:bg-surface-hover lg:flex-row lg:items-center lg:justify-between">
-                                <div class="min-w-0">
-                                    <div class="font-medium text-ink">{{ $task['title'] }}</div>
-                                    <div class="mt-0.5 text-xs text-ink-secondary">
-                                        {{ $taskStatuses[$task['status']] ?? $task['status'] }}
-                                        @if ($task['assignee_name'])
-                                            <span class="mx-1">·</span>{{ $task['assignee_name'] }}
-                                        @else
-                                            <span class="mx-1">·</span>{{ __('свободно') }}
-                                        @endif
+                                            <span class="font-medium text-ink">{{ $stage['name'] }}</span>
+
+                                            <span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium {{ $stageBadges[$stage['status']] ?? $stageBadges['waiting'] }}">
+                                                {{ $stageLabels[$stage['status']] ?? $stage['status'] }}
+                                            </span>
+                                        </div>
+
+                                        <div class="mt-1 text-xs text-ink-secondary">
+                                            {{ __('план :minutes мин', ['minutes' => $stage['planned_minutes']]) }}
+
+                                            @if ($stage['actual_minutes'] !== null)
+                                                <span class="mx-1">·</span>{{ __('факт :minutes мин', ['minutes' => $stage['actual_minutes']]) }}
+                                            @endif
+
+                                            <span class="mx-1">·</span>{{ $stage['assignee_name'] ?: __('свободно') }}
+                                        </div>
                                     </div>
-                                </div>
 
-                                <div class="flex flex-wrap items-center gap-2">
-                                    @if ($scopeTake !== null && $task['status'] === 'todo'
-                                        && ($task['assignee_id'] === null || $task['assignee_id'] === $userId || $scopeTake === 'all'))
-                                        <form method="POST" action="{{ route('tasks.take', $task['id']) }}">
-                                            @csrf
-                                            <x-secondary-button type="submit">{{ __('Взять') }}</x-secondary-button>
-                                        </form>
-                                    @endif
-
-                                    @if ($scopeComplete !== null && $task['status'] === 'in_progress'
-                                        && ($task['assignee_id'] === $userId || $scopeComplete === 'all'))
-                                        <form method="POST" action="{{ route('tasks.complete', $task['id']) }}">
-                                            @csrf
-                                            <x-primary-button>{{ __('Завершить') }}</x-primary-button>
-                                        </form>
-                                    @endif
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
-                @endif
-            </div>
+                                    @include('stages._actions', ['stage' => $stage, 'memberships' => $stageMemberships])
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endforeach
+                </div>
+            @endif
 
             {{-- Блок «Закупка» (этап 16): потребность минус склад, заявка на закупку --}}
             @if ($canGenerate || $canViewDocuments)

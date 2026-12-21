@@ -29,6 +29,12 @@ class TenantSettings
     /** The workspace time zone: the scheduler and the quiet hours (spec §15.4). */
     public const DEFAULT_TIMEZONE = 'Europe/Moscow';
 
+    /** The stages of a position open in order (stage 10, design §3). */
+    public const DEFAULT_STAGES_STRICT_ORDER = true;
+
+    /** The load horizon of the workshop in the working days (stage 10, design §4). */
+    public const DEFAULT_LOAD_HORIZON_DAYS = 5;
+
     public function __construct(protected TenantContext $context) {}
 
     /**
@@ -98,6 +104,27 @@ class TenantSettings
     public function now(?Tenant $tenant = null): Carbon
     {
         return Carbon::now($this->timeZone($tenant));
+    }
+
+    /**
+     * The strict order of the stages of a position (stage 10, design §3): the
+     * next one opens after the previous is done — off by the setting.
+     */
+    public function stagesStrictOrder(?Tenant $tenant = null): bool
+    {
+        return (bool) ($this->settings($tenant)['stages.strict_order'] ?? self::DEFAULT_STAGES_STRICT_ORDER);
+    }
+
+    /**
+     * The load horizon of the workshop (stage 10, design §4): the capacity is
+     * counted for so many working days of the center. The bounds follow the
+     * form (1..30) — a broken value falls back to the default.
+     */
+    public function loadHorizonDays(?Tenant $tenant = null): int
+    {
+        $days = (int) ($this->settings($tenant)['stages.load_horizon_days'] ?? self::DEFAULT_LOAD_HORIZON_DAYS);
+
+        return $days >= 1 && $days <= 30 ? $days : self::DEFAULT_LOAD_HORIZON_DAYS;
     }
 
     /**

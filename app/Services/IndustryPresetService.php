@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Operation;
 use App\Models\ProductLine;
 use App\Models\Tenant;
+use App\Models\WorkCenter;
 use App\Support\IndustryPresets;
 use Illuminate\Support\Facades\DB;
 
@@ -85,17 +86,32 @@ class IndustryPresetService
     }
 
     /**
-     * The samples are real records (criterion 11.1): the materials with a
-     * purchase movement, the operations, the products with the composition
-     * lines, the asset. The lines refer to the samples by name; the keyword
-     * `work` stands for the system operation «Работа».
+     * The samples are real records (criterion 11.1): the work centers of the
+     * workshop, the materials with a purchase movement, the operations, the
+     * products with the composition lines, the asset. The lines refer to the
+     * samples by name; the keyword `work` stands for the system operation
+     * «Работа».
      *
      * @param  array<string, mixed>  $data
      */
     protected function createSamples(Tenant $tenant, array $data): void
     {
-        if ($data['sample_materials'] === [] && $data['sample_products'] === [] && $data['sample_assets'] === []) {
+        if (
+            $data['sample_work_centers'] === []
+            && $data['sample_materials'] === []
+            && $data['sample_operations'] === []
+            && $data['sample_products'] === []
+            && $data['sample_assets'] === []
+        ) {
             return;
+        }
+
+        // The centers go first (stage 10): the sample operations refer to them
+        // by the name of the key `work_center`.
+        $centers = [];
+
+        foreach ($data['sample_work_centers'] as $row) {
+            $centers[$row['name']] = $tenant->workCenters()->create($row);
         }
 
         $materials = [];
@@ -108,7 +124,7 @@ class IndustryPresetService
 
         foreach ($data['sample_operations'] as $row) {
             $operations[$row['name']] = $tenant->operations()->create(
-                ['kind' => Operation::KIND_INTERNAL, 'is_active' => true] + $row,
+                ['kind' => Operation::KIND_INTERNAL, 'is_active' => true] + $this->withWorkCenter($row, $centers),
             );
         }
 
@@ -149,5 +165,24 @@ class IndustryPresetService
         }
 
         return $operations[$name]->id;
+    }
+
+    /**
+     * The section of a sample operation by the name of the key `work_center`
+     * (stage 10): a name that is not among the created centers leaves the
+     * operation without one, so a preset without centers creates no stages.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  array<string, WorkCenter>  $centers
+     * @return array<string, mixed>
+     */
+    protected function withWorkCenter(array $row, array $centers): array
+    {
+        $name = $row['work_center'] ?? null;
+
+        $row['work_center_id'] = $name === null ? null : ($centers[$name]->id ?? null);
+        unset($row['work_center']);
+
+        return $row;
     }
 }

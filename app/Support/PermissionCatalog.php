@@ -35,7 +35,7 @@ class PermissionCatalog
     {
         return [
             'orders' => 'Заказы',
-            'tasks' => 'Задания',
+            'production' => 'Производство',
             'products' => 'Изделия и услуги',
             'operations' => 'Операции',
             'stock' => 'Склад',
@@ -87,11 +87,14 @@ class PermissionCatalog
             ['orders.delete', 'orders', 'Удаление заказов', false],
             ['orders.change_status', 'orders', 'Смена статуса заказа', true],
             ['orders.edit_fact', 'orders', 'Правка фактической себестоимости заказа', false],
-            // Задания
-            ['tasks.view', 'tasks', 'Просмотр заданий', true],
-            ['tasks.take', 'tasks', 'Взять задание в работу', true],
-            ['tasks.complete', 'tasks', 'Завершить задание', true],
-            ['tasks.assign', 'tasks', 'Назначение исполнителей', false],
+            // Производство (этап 10)
+            ['stages.view', 'production', 'Просмотр этапов', true],
+            ['stages.take', 'production', 'Взять этап в работу', true],
+            ['stages.complete', 'production', 'Завершать свои этапы', true],
+            ['stages.assign', 'production', 'Назначение исполнителей этапов', false],
+            ['stages.manage', 'production', 'Управление этапами (пропуск, возврат, обход порядка)', false],
+            ['capacity.view', 'production', 'Просмотр загрузки участков', false],
+            ['workcenters.manage', 'production', 'Управление участками', false],
             // Изделия и услуги
             ['products.view', 'products', 'Просмотр изделий и услуг', false],
             ['products.edit', 'products', 'Редактирование изделий и услуг', false],

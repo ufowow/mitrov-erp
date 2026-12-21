@@ -26,11 +26,22 @@ return [
 
     'stock.writeoff_shortage' => "<b>Не хватило при списании — :term №:number</b>\n:name: не хватило :qty :unit",
 
-    'task.assigned' => "<b>Новое задание</b>\n:title (:term №:number)",
+    // События этапов (этап 10, дизайн §7): «stage.ready» — участникам
+    // участка, «stage.assigned» и «stage.changed» — исполнителю.
+    'stage.ready' => "<b>Новый этап «:name» на участке «:center»</b>\n:term №:number",
+
+    'stage.assigned' => "<b>Этап «:name» назначен вам</b>\nУчасток: :center\n:term №:number",
+
+    'stage.changed' => "<b>Этап «:name»: :action</b>\nУчасток: :center\n:term №:number\nОтметил: :actor",
+
+    // Перегрузка участка (этап 10, дизайн §4): раз в сутки на участок.
+    'workcenter.overload' => "<b>Перегрузка участка «:name»</b>\nЗагрузка на :horizon дн.: :percent %\nОчередь до :queue_date",
 
     'price.margin_drop' => "<b>Маржа упала ниже порога</b>\nПодорожание «:name» на :percent %\nМаржа «:product_term»: :margin_percent %",
 
-    'digest.daily' => "<b>Утро :date</b>\nСоздано за вчера: :created_yesterday\nОтгружено за вчера: :shipped_yesterday\nСо сроком сегодня: :due_today\nМатериалов ниже минимума: :low_materials",
+    // Загрузка участков в дайджесте (спека addendum §7): «Сварка 85%,
+    // Покраска 120%», «—» — когда участков нет или мощность не задана.
+    'digest.daily' => "<b>Утро :date</b>\nСоздано за вчера: :created_yesterday\nОтгружено за вчера: :shipped_yesterday\nСо сроком сегодня: :due_today\nМатериалов ниже минимума: :low_materials\nУчастки: :center_load",
 
     // The financial part of the digest — only for the recipients with
     // finance.view_profit / products.view_cost (spec §15.1.4).

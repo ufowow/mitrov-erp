@@ -4,9 +4,12 @@
     $navItems = [
         ['key' => 'home', 'label' => 'Главная', 'href' => route('dashboard'), 'active' => request()->routeIs('dashboard')],
         ['key' => 'orders', 'label' => term('order', 'Заказы'), 'href' => route('orders.index'), 'active' => request()->routeIs('orders.index') || request()->routeIs('orders.show')],
-        // Задания — только с правом просмотра: у Менеджера из пресета его нет,
-        // пункт вёл на 403 (фидбек п. 6); задания остаются доступны с экрана заказов.
-        ...(Auth::user()?->can('tasks.view') ? [['key' => 'tasks', 'label' => 'Задания', 'href' => route('tasks.index'), 'active' => request()->routeIs('tasks.index')]] : []),
+        // Производство (этап 10): доска этапов — только с правом stages.view.
+        ...(Auth::user()?->can('stages.view') ? [['key' => 'stages', 'label' => 'Производство', 'href' => route('stages.index'), 'active' => request()->routeIs('stages.index')]] : []),
+        // Цех (этап 10): загрузка участков — с правом capacity.view.
+        ...(Auth::user()?->can('capacity.view') ? [['key' => 'workshop', 'label' => 'Цех', 'href' => route('workshop.index'), 'active' => request()->routeIs('workshop.index')]] : []),
+        // «Мои задания» — own-исполнителям: назначенное им и свободные этапы их участков.
+        ...(Auth::user()?->scopeFor('stages.view') === \App\Models\Permission::SCOPE_OWN ? [['key' => 'stages-my', 'label' => 'Мои задания', 'href' => route('stages.my'), 'active' => request()->routeIs('stages.my')]] : []),
         ['key' => 'clients', 'label' => 'Клиенты', 'href' => route('clients.index'), 'active' => request()->routeIs('clients.index')],
         ['key' => 'products', 'label' => term('product', 'Изделия'), 'href' => route('products.index'), 'active' => request()->routeIs('products.index')],
         ['key' => 'stock', 'label' => 'Склад', 'href' => route('stock.index'), 'active' => request()->routeIs('stock.index') || request()->routeIs('materials.index')],
@@ -16,6 +19,8 @@
         ['key' => 'documents', 'label' => 'Документы', 'href' => route('documents.index'), 'active' => request()->routeIs('documents.*')],
         ['key' => 'team', 'label' => 'Сотрудники', 'href' => route('employees.index'), 'active' => request()->routeIs('employees.index')],
         ['key' => 'roles', 'label' => 'Роли', 'href' => route('roles.index'), 'active' => request()->routeIs('roles.index')],
+        // Участки цеха (этап 10): пункт виден только с правом workcenters.manage.
+        ...(Auth::user()?->can('workcenters.manage') ? [['key' => 'work-centers', 'label' => 'Участки', 'href' => route('workcenters.index'), 'active' => request()->routeIs('workcenters.*')]] : []),
         // Настройки мастерской (спека §8.7): пункт виден только с правом settings.manage.
         ...(Auth::user()?->can('settings.manage') ? [['key' => 'settings', 'label' => 'Настройки', 'href' => route('settings.edit'), 'active' => request()->routeIs('settings.*')]] : []),
     ];

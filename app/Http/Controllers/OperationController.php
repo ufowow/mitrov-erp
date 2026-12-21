@@ -6,6 +6,8 @@ use App\Http\Controllers\Concerns\ResolvesWorkspace;
 use App\Http\Controllers\Concerns\SearchesLists;
 use App\Models\Operation;
 use App\Models\PriceChange;
+use App\Models\Tenant;
+use App\Models\WorkCenter;
 use App\Services\PriceChangeService;
 use App\Support\TenantContext;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -35,11 +37,13 @@ class OperationController extends Controller
 
     public function index(Request $request): JsonResponse|View
     {
-        $this->requireTenant();
+        $tenant = $this->requireTenant();
 
         // Поиск по вхождению (фидбек п. 9).
         $search = $this->searchTerm($request);
         $operations = Operation::query()
+            // Имя участка в JSON (этап 10): участок и норма — не финансы.
+            ->with('workCenter')
             ->when($search !== null, fn (Builder $builder) => $this->applySearch($builder, 'name', $this->likePattern($search)))
             ->orderBy('name')
             ->get();
@@ -55,6 +59,14 @@ class OperationController extends Controller
         return view('operations.index', [
             'operations' => $operations,
             'searchQuery' => $search,
+            // Активные участки для селекта «Участок» в форме операции (этап 10):
+            // и панель создания, и модалки правки получают их этим же способом.
+            'workCenters' => WorkCenter::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('is_active', true)
+                ->orderBy('position')
+                ->orderBy('id')
+                ->get(),
             // $editing — операция, открытая через ?edit=ID. После ошибки валидации
             // панель создания снова открыта, чтобы были видны ошибки и старый ввод.
             'editing' => $editId > 0 ? $operations->firstWhere('id', $editId) : null,
@@ -65,19 +77,19 @@ class OperationController extends Controller
 
     public function store(Request $request): JsonResponse|RedirectResponse
     {
-        $this->requireTenant();
+        $tenant = $this->requireTenant();
 
-        $operation = Operation::create($this->attributes($request));
+        $operation = Operation::create($this->attributes($request, $tenant));
 
         return $this->saved($request, $operation, 'Операция «:name» создана.', 201);
     }
 
     public function update(Request $request, Operation $operation): JsonResponse|RedirectResponse
     {
-        $this->requireTenant();
+        $tenant = $this->requireTenant();
 
         try {
-            $attributes = $this->attributes($request);
+            $attributes = $this->attributes($request, $tenant);
         } catch (ValidationException $e) {
             // Фидбек п. 18: форма правки в модалке — с ошибками открываем её же
             // (?edit=ID), старый ввод сохраняется.
@@ -126,11 +138,14 @@ class OperationController extends Controller
 
     /**
      * The price is entered in rubles and arrives as kopecks (spec §4), like on
-     * the stock screen.
+     * the stock screen. The work center comes only from the own workspace and
+     * the norm only together with it (stage 10, design §1): an operation with
+     * a center but no norm is valid (the stage has no minutes), a norm without
+     * a center is not.
      *
-     * @return array<string, int|string|null>
+     * @return array<string, float|int|string|null>
      */
-    protected function attributes(Request $request): array
+    protected function attributes(Request $request, Tenant $tenant): array
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -138,6 +153,17 @@ class OperationController extends Controller
             'price' => ['required', 'integer', 'min:0'],
             'kind' => ['nullable', Rule::in([Operation::KIND_INTERNAL, Operation::KIND_EXTERNAL])],
             'note' => ['nullable', 'string', 'max:500'],
+            'work_center_id' => ['nullable', 'integer', Rule::exists('work_centers', 'id')->where('tenant_id', $tenant->id)],
+            'minutes_per_unit' => [
+                'nullable', 'numeric', 'gte:0.001', 'max:100000',
+                // prohibited_if здесь нельзя: пустой селект приходит пустой строкой.
+                Rule::prohibitedIf(fn (): bool => blank($request->input('work_center_id'))),
+            ],
+        ], [
+            'minutes_per_unit.prohibited' => __('Норма времени задаётся вместе с участком.'),
+        ], [
+            'work_center_id' => __('участок'),
+            'minutes_per_unit' => __('норма времени'),
         ]);
 
         return [
@@ -146,6 +172,8 @@ class OperationController extends Controller
             'price' => (int) $data['price'],
             'kind' => $data['kind'] ?? Operation::KIND_INTERNAL,
             'note' => $data['note'] ?? null,
+            'work_center_id' => $data['work_center_id'] ?? null,
+            'minutes_per_unit' => isset($data['minutes_per_unit']) ? (float) $data['minutes_per_unit'] : null,
         ];
     }
 
@@ -162,7 +190,20 @@ class OperationController extends Controller
             'note' => $operation->note,
             'is_active' => $operation->is_active,
             'is_system' => $operation->is_system,
+            // Участок и норма — не финансы: исполнителю этапов нужен план
+            // времени (этап 10); цену по-прежнему видят не все (spec §6.3).
+            'work_center_id' => $operation->work_center_id,
+            'minutes_per_unit' => $operation->minutes_per_unit,
         ];
+
+        // The name goes with the loaded relation only — the callers that need
+        // it eager-load the center (the index screen); without a center there
+        // is no name to show, the id stays the null it is.
+        $center = $operation->relationLoaded('workCenter') ? $operation->workCenter : null;
+
+        if ($center !== null) {
+            $data['work_center_name'] = $center->name;
+        }
 
         if ($user?->fieldsCostVisible()) {
             $data['price'] = $operation->price;

@@ -81,6 +81,14 @@ class Tenant extends Model
         return $this->hasMany(OrderStatus::class);
     }
 
+    /**
+     * The sections of the workshop (stage 10, design §1).
+     */
+    public function workCenters(): HasMany
+    {
+        return $this->hasMany(WorkCenter::class);
+    }
+
     public function customFieldDefs(): HasMany
     {
         return $this->hasMany(CustomFieldDef::class);

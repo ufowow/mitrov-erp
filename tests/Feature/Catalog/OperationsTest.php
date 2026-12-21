@@ -5,6 +5,7 @@ namespace Tests\Feature\Catalog;
 use App\Models\Operation;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\WorkCenter;
 use App\Services\OperationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -176,6 +177,148 @@ class OperationsTest extends TestCase
         $this->assertSame(1500, $operation->fresh()->price);
     }
 
+    /**
+     * Этап 10: PATCH из HTML-формы задаёт участок и норму; участок без нормы
+     * тоже валиден (этап без минут не создаётся).
+     */
+    public function test_operation_is_saved_with_the_work_center_and_the_norm(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $center = WorkCenter::query()->create(['tenant_id' => $tenant->id, 'name' => 'Сварка']);
+
+        $this->actAsMember($owner, $tenant)
+            ->post('/operations', [
+                'name' => 'Сварка каркаса',
+                'unit' => 'шт',
+                'price' => 50000,
+                'work_center_id' => (string) $center->id,
+                'minutes_per_unit' => '30',
+            ])
+            ->assertRedirect(route('operations.index'));
+
+        $operation = Operation::query()->where('tenant_id', $tenant->id)->sole();
+        $this->assertSame($center->id, $operation->work_center_id);
+        $this->assertSame(30.0, (float) $operation->minutes_per_unit);
+
+        // Правка нормы той же формой.
+        $this->actAsMember($owner, $tenant)
+            ->patch("/operations/{$operation->id}", [
+                'name' => 'Сварка каркаса',
+                'unit' => 'шт',
+                'price' => 50000,
+                'work_center_id' => (string) $center->id,
+                'minutes_per_unit' => '12.5',
+            ])
+            ->assertRedirect(route('operations.index'));
+
+        $this->assertSame(12.5, (float) $operation->fresh()->minutes_per_unit);
+
+        // Участок без нормы разрешён: норма сбрасывается, участок остаётся.
+        $this->actAsMember($owner, $tenant)
+            ->patch("/operations/{$operation->id}", [
+                'name' => 'Сварка каркаса',
+                'unit' => 'шт',
+                'price' => 50000,
+                'work_center_id' => (string) $center->id,
+            ])
+            ->assertRedirect(route('operations.index'));
+
+        $this->assertSame($center->id, $operation->fresh()->work_center_id);
+        $this->assertNull($operation->fresh()->minutes_per_unit);
+    }
+
+    public function test_work_center_of_another_workspace_is_rejected(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [, $otherTenant] = $this->createWorkspace();
+        $foreign = WorkCenter::query()->create(['tenant_id' => $otherTenant->id, 'name' => 'Чужой цех']);
+        $operation = Operation::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Сварка', 'unit' => 'шт', 'price' => 1000]);
+
+        $this->actAsMember($owner, $tenant)
+            ->patch("/operations/{$operation->id}", [
+                'name' => 'Сварка', 'unit' => 'шт', 'price' => 1000,
+                'work_center_id' => $foreign->id, 'minutes_per_unit' => '30',
+            ])
+            ->assertRedirect(route('operations.index', ['edit' => $operation->id]))
+            ->assertSessionHasErrors('work_center_id');
+
+        // Ошибка видна на экране в модалке правки (фидбек п. 18), операция не изменена.
+        $this->actAsMember($owner, $tenant)
+            ->followingRedirects()
+            ->patch("/operations/{$operation->id}", [
+                'name' => 'Сварка', 'unit' => 'шт', 'price' => 1000,
+                'work_center_id' => $foreign->id, 'minutes_per_unit' => '30',
+            ])
+            ->assertOk();
+
+        $this->assertNull($operation->fresh()->work_center_id);
+        $this->assertNull($operation->fresh()->minutes_per_unit);
+    }
+
+    public function test_the_norm_without_the_work_center_is_prohibited(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $operation = Operation::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Ручная доработка', 'unit' => 'ч', 'price' => 80000]);
+
+        $this->actAsMember($owner, $tenant)
+            ->patch("/operations/{$operation->id}", [
+                'name' => 'Ручная доработка', 'unit' => 'ч', 'price' => 80000,
+                'minutes_per_unit' => '15',
+            ])
+            ->assertRedirect(route('operations.index', ['edit' => $operation->id]))
+            ->assertSessionHasErrors([
+                'minutes_per_unit' => 'Норма времени задаётся вместе с участком.',
+            ]);
+
+        $this->assertNull($operation->fresh()->minutes_per_unit);
+    }
+
+    public function test_the_form_marks_the_operation_work_center_as_selected(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $laser = WorkCenter::query()->create(['tenant_id' => $tenant->id, 'name' => 'Лазер']);
+        $welding = WorkCenter::query()->create(['tenant_id' => $tenant->id, 'name' => 'Сварка']);
+        $plain = Operation::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Ручная доработка', 'unit' => 'ч', 'price' => 80000]);
+
+        // Операция без участка: выбран «Без участка», активные участки — в списке.
+        $this->actAsMember($owner, $tenant)
+            ->get('/operations?edit='.$plain->id)
+            ->assertOk()
+            ->assertSee('Ручная доработка')
+            ->assertSee('<option value="" selected>Без участка</option>', false)
+            ->assertSee('value="'.$laser->id.'"', false)
+            ->assertSee('value="'.$welding->id.'"', false)
+            ->assertSee('Операция с участком создаёт этап заказа.')
+            ->assertSee('Норма, мин/ед.');
+
+        // Операция с участком: сохранённый участок отмечен.
+        $weld = Operation::factory()->create([
+            'tenant_id' => $tenant->id, 'name' => 'Сварка каркаса', 'unit' => 'шт', 'price' => 50000,
+            'work_center_id' => $welding->id, 'minutes_per_unit' => 30,
+        ]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/operations?edit='.$weld->id)
+            ->assertOk()
+            ->assertSee('value="'.$welding->id.'" selected>Сварка</option>', false);
+
+        // Деактивированный участок операции не выпадает из селекта (с пометкой),
+        // иначе повторное сохранение формы молча отвязало бы участок.
+        $welding->update(['is_active' => false]);
+
+        $this->actAsMember($owner, $tenant)
+            ->get('/operations?edit='.$weld->id)
+            ->assertOk()
+            ->assertSee('value="'.$welding->id.'" selected>Сварка (неактивен)</option>', false);
+
+        // В форме создания неактивного нет — новые операции к нему не
+        // привязываются. На странице одна пометка «неактивен» — в модалке
+        // правки weld; в панели создания ноль (модалки правки соседних
+        // операций рендерятся на этой же странице, поэтому не assertDontSee).
+        $createPage = $this->actAsMember($owner, $tenant)->get('/operations?create=1')->getContent();
+        $this->assertSame(1, substr_count($createPage, 'Сварка (неактивен)'));
+    }
+
     public function test_operations_of_another_workspace_are_invisible(): void
     {
         [, $tenantA] = $this->createWorkspace();
@@ -256,5 +399,37 @@ class OperationsTest extends TestCase
         // The owner sees the prices.
         $item = $this->actAsMember($owner, $tenant)->getJson('/operations')->assertOk()->json('data.0');
         $this->assertSame(9900, $item['price']);
+    }
+
+    /** The center and the norm in the JSON (stage 10): the plan of the time — not a finance field. */
+    public function test_operation_json_exposes_the_center_and_the_norm(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $center = WorkCenter::query()->create(['tenant_id' => $tenant->id, 'name' => 'Лазер']);
+
+        Operation::factory()->create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Резка',
+            'work_center_id' => $center->id,
+            'minutes_per_unit' => 0.05,
+        ]);
+        // The operation without a center: the nulls go into the payload too.
+        Operation::factory()->create(['tenant_id' => $tenant->id, 'name' => 'Работа вручную']);
+
+        $items = collect($this->actAsMember($owner, $tenant)->getJson('/operations')->assertOk()->json('data'))
+            ->keyBy('name');
+
+        $cut = $items['Резка'];
+
+        $this->assertSame($center->id, $cut['work_center_id']);
+        $this->assertSame('Лазер', $cut['work_center_name']);
+        $this->assertSame(0.05, $cut['minutes_per_unit']);
+
+        // The naked operation: no center, no norm.
+        $manual = $items['Работа вручную'];
+
+        $this->assertNull($manual['work_center_id']);
+        $this->assertNull($manual['minutes_per_unit']);
+        $this->assertArrayNotHasKey('work_center_name', $manual);
     }
 }

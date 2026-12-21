@@ -5,11 +5,12 @@ namespace Tests\Feature\Telegram;
 use App\Jobs\SendTelegramNotification;
 use App\Models\Material;
 use App\Models\Notification;
+use App\Models\Order;
 use App\Services\NotificationPrefsService;
 use App\Services\OrderService;
 use App\Services\StockService;
-use App\Services\TaskService;
 use App\Services\Telegram\MessageRenderer;
+use App\Services\Telegram\TelegramTransport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -21,8 +22,9 @@ use Tests\TestCase;
 /**
  * The domain events (spec §15.2): what turns into a message and to whom —
  * the creation of the order, the shortage by the algorithm §15.3 (the soft
- * reserve), the shortage of the write-off, the assignment of the task, the
- * low stock of the warehouse and the flag `notify` of the statuses.
+ * reserve), the shortage of the write-off, the low stock of the warehouse
+ * and the flag `notify` of the statuses. The stage events live in
+ * StageNotificationsTest.
  *
  * The worker is launched by hand: the queued push is deferred to the commit
  * (`afterCommit`), and the test transaction never commits.
@@ -44,7 +46,7 @@ class DomainEventsTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-15 01:30'));
 
         $this->transport = new FakeTelegramTransport;
-        $this->app->instance(\App\Services\Telegram\TelegramTransport::class, $this->transport);
+        $this->app->instance(TelegramTransport::class, $this->transport);
     }
 
     /** The worker of every pending message (the dispatcher + the queue). */
@@ -72,7 +74,7 @@ class DomainEventsTest extends TestCase
     }
 
     /** The order of one position of the product «2 м of the pipe» (the product is created once). */
-    private function orderOfOneProduct($owner, $tenant, array $extra = [], ?int $productId = null): \App\Models\Order
+    private function orderOfOneProduct($owner, $tenant, array $extra = [], ?int $productId = null): Order
     {
         $productId ??= $this->createPricedProduct($tenant, stockQty: 1)[0]->id;
 
@@ -230,48 +232,6 @@ class DomainEventsTest extends TestCase
         $this->actAsMember($owner, $tenant)
             ->postJson("/orders/{$order->id}/status", ['status_id' => $final->id])
             ->assertOk();
-    }
-
-    public function test_task_assigned_notifies_the_assignee(): void
-    {
-        [$owner, $tenant] = $this->createWorkspace();
-        $owner->update(['telegram_chat_id' => '100']);
-
-        $assignee = $this->memberWithRole($tenant, ['tasks.view' => 'own']);
-        $assignee->update(['telegram_chat_id' => '300']);
-
-        [$product] = $this->createPricedProduct($tenant);
-        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
-
-        $tasks = app(TaskService::class);
-        $task = $tasks->create($order, 'Позвонить клиенту', null, $owner);
-        $tasks->assign($task, $assignee, $owner);
-
-        $notification = Notification::query()->where('event_code', 'task.assigned')->sole();
-
-        $this->assertSame($assignee->id, $notification->user_id);
-
-        $this->workOne($notification->id);
-
-        $this->assertStringContainsString('Позвонить клиенту', $this->lastText('300'));
-    }
-
-    public function test_task_reassignment_to_the_same_person_is_silent(): void
-    {
-        [$owner, $tenant] = $this->createWorkspace();
-        $owner->update(['telegram_chat_id' => '100']);
-
-        $assignee = $this->memberWithRole($tenant, ['tasks.view' => 'own']);
-        $assignee->update(['telegram_chat_id' => '300']);
-
-        [$product] = $this->createPricedProduct($tenant);
-        $order = $this->createOrder($owner, $tenant, [['product_id' => $product->id, 'qty' => 1]]);
-
-        $tasks = app(TaskService::class);
-        $task = $tasks->create($order, 'Позвонить клиенту', $assignee, $owner);
-        $tasks->assign($task, $assignee, $owner);
-
-        $this->assertSame(0, Notification::query()->where('event_code', 'task.assigned')->count());
     }
 
     public function test_stock_low_waits_for_the_digest_of_the_morning(): void

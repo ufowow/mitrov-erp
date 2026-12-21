@@ -24,8 +24,9 @@ class RolesApiTest extends TestCase
         $this->assertCount(5, $response->json('data'));
         $this->assertSame('Владелец', $response->json('data.0.name'));
         $this->assertTrue($response->json('data.0.is_owner'));
-        $this->assertCount(30, $response->json('permissions'));
+        $this->assertCount(33, $response->json('permissions'));
         $this->assertSame('Заказы', $response->json('modules.orders'));
+        $this->assertArrayNotHasKey('tasks', $response->json('modules'));
     }
 
     public function test_member_without_roles_manage_cannot_use_role_endpoints(): void

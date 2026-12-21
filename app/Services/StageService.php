@@ -42,7 +42,7 @@ class StageService
 
         $this->assertPreviousClosed($stage, $user);
 
-        $firstStart = $this->isFirstStart($stage->order, $stage);
+        $firstStart = $this->isFirstExit($stage->order, $stage);
 
         DB::transaction(function () use ($stage, $user, $firstStart): void {
             $stage->update([
@@ -80,7 +80,8 @@ class StageService
      * The acceptance of the work (design §3): the actual minutes between the
      * start and the finish, capped at three plans, and the facts of the
      * operations of the center. Without the started_at (the stage was put in
-     * work by hand) the time is unknown — no fact.
+     * work by hand) the plan stands in for the measurement — the accepted
+     * work never leaves the position without the facts (D4).
      */
     public function complete(OrderStage $stage, User $user, ?string $note = null): OrderStage
     {
@@ -92,20 +93,29 @@ class StageService
 
         $this->assertPreviousClosed($stage, $user);
 
-        $minutes = $this->actualMinutes($stage);
+        $minutes = $stage->started_at === null
+            ? $stage->planned_minutes
+            : $this->actualMinutes($stage);
 
-        DB::transaction(function () use ($stage, $user, $note, $minutes): void {
+        // The transition by the first exit goes BEFORE the facts (the review
+        // of T5): the write-off trigger of «В работе» looks at the recorded
+        // facts — the stage ones must not stand in for the materials.
+        $firstExit = $this->isFirstExit($stage->order, $stage);
+
+        DB::transaction(function () use ($stage, $user, $note, $minutes, $firstExit): void {
             $stage->update([
                 'status' => OrderStage::STATUS_DONE,
                 'finished_at' => now(),
                 'actual_minutes' => $minutes,
-                'actual_source' => $minutes === null ? 'manual' : 'timer',
+                'actual_source' => $stage->started_at === null ? 'manual' : 'timer',
                 'note' => $note ?? $stage->note,
             ]);
 
-            if ($minutes !== null) {
-                $this->orders->recordStageFacts($stage, (float) $minutes, $user);
+            if ($firstExit) {
+                $this->moveOnFlag($stage->order, 'auto_on_first_stage_start', $user);
             }
+
+            $this->orders->recordStageFacts($stage, (float) $minutes, $user);
 
             $this->audit->log('stage.completed', 'order_stage', $stage->id, $this->payload($stage));
 
@@ -130,12 +140,23 @@ class StageService
 
         $this->assertPreviousClosed($stage, $user);
 
-        DB::transaction(function () use ($stage, $user, $note): void {
+        // The skip is the first exit of the position into work as much as the
+        // start is (the review of T5): without it the all-skipped order goes
+        // «Готов» past the write-off — the materials stay on the stock. The
+        // transition goes BEFORE the facts: the write-off trigger looks at
+        // the recorded facts, the stage ones must not stand in for them.
+        $firstExit = $this->isFirstExit($stage->order, $stage);
+
+        DB::transaction(function () use ($stage, $user, $note, $firstExit): void {
             $stage->update([
                 'status' => OrderStage::STATUS_SKIPPED,
                 'finished_at' => now(),
                 'note' => $note ?? $stage->note,
             ]);
+
+            if ($firstExit) {
+                $this->moveOnFlag($stage->order, 'auto_on_first_stage_start', $user);
+            }
 
             // The planned minutes instead of the measured ones (D4): the
             // stage without a norm gives no facts, like on the completion.
@@ -196,15 +217,12 @@ class StageService
     }
 
     /**
-     * The actual minutes of the work, capped at the three plans (design §3):
-     * the cap protects the cost from a forgotten stage.
+     * The measured minutes of the work, capped at the three plans (design §3):
+     * the cap protects the cost from a forgotten stage. The caller checks
+     * started_at first — here it is always set.
      */
-    protected function actualMinutes(OrderStage $stage): ?int
+    protected function actualMinutes(OrderStage $stage): int
     {
-        if ($stage->started_at === null) {
-            return null;
-        }
-
         return min((int) round(abs(now()->diffInMinutes($stage->started_at))), $stage->planned_minutes * 3);
     }
 
@@ -251,8 +269,8 @@ class StageService
             ->first();
     }
 
-    /** True when no stage of the order was started before this one. */
-    protected function isFirstStart(Order $order, OrderStage $stage): bool
+    /** True when no stage of the order left the waiting before this one. */
+    protected function isFirstExit(Order $order, OrderStage $stage): bool
     {
         return ! OrderStage::query()
             ->where('order_id', $order->id)

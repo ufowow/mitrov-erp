@@ -180,7 +180,35 @@ class LifecycleTest extends TestCase
         $this->assertNull($weld->fresh()->started_at);
         // 2 × 30 min = 1 hour, even though nobody took the stage.
         $this->assertSame(1.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
+        // The first exit moves the order through «В работе»: the materials go
+        // off the stock even in the all-skipped flow (the review of T5).
+        $this->assertSame(1, StockMovement::query()->count());
         $this->assertSame('ready', $order->fresh()->status->key);
+    }
+
+    /**
+     * The stage put into work by hand (no started_at): the completion takes
+     * the plan instead of the measurement — the accepted work is never left
+     * without the facts (the review of T5).
+     */
+    public function test_the_completion_without_the_start_takes_the_planned_minutes(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [, $item, $weld] = $this->weldedOrder($owner, $tenant);
+
+        // The route of the shop floor: the stage is in work, the moment of
+        // the start is lost.
+        $weld->update(['status' => OrderStage::STATUS_IN_PROGRESS]);
+
+        $this->setTenantContext($owner, $tenant);
+        app(StageService::class)->complete($weld, $owner);
+
+        $weld->refresh();
+
+        $this->assertSame(OrderStage::STATUS_DONE, $weld->status);
+        $this->assertSame(60, $weld->actual_minutes); // the plan: 2 × 30
+        $this->assertSame('manual', $weld->actual_source);
+        $this->assertSame(1.0, (float) OrderCostFact::query()->where('source', OrderCostFact::SOURCE_STAGE)->sole()->qty);
     }
 
     /** Criterion 6 (D5): the reopen resets the marks and takes the facts back. */
@@ -402,6 +430,30 @@ class LifecycleTest extends TestCase
         [$stranger, $otherTenant] = $this->createWorkspace();
 
         $this->actAsMember($stranger, $otherTenant)->postJson("/stages/{$weld->id}/start")->assertNotFound();
+        $this->assertSame(OrderStage::STATUS_WAITING, $weld->fresh()->status);
+    }
+
+    /**
+     * The executor of a foreign workspace has the 'own' gate: the center of
+     * the stage is invisible to him — 403, not a 500 over a null relation
+     * (the review of T5).
+     */
+    public function test_the_foreign_executor_gets_forbidden_not_a_server_error(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [, , $weld] = $this->weldedOrder($owner, $tenant);
+
+        [$stranger, $otherTenant] = $this->createWorkspace();
+        $worker = $this->addMember($otherTenant, $this->roleByName($otherTenant, 'Исполнитель'));
+
+        $this->actAsMember($worker, $otherTenant)
+            ->postJson("/stages/{$weld->id}/start")
+            ->assertForbidden();
+
+        $this->actAsMember($worker, $otherTenant)
+            ->postJson("/stages/{$weld->id}/complete")
+            ->assertForbidden();
+
         $this->assertSame(OrderStage::STATUS_WAITING, $weld->fresh()->status);
     }
 

@@ -9,7 +9,7 @@
     $days = old('working_days', $center?->working_days ?? [1, 2, 3, 4, 5]);
     $isActive = old('is_active', $center?->is_active ?? true);
     $memberIds = $isCreate ? [] : old('members', $center->memberships()->pluck('membership_id')->all());
-    $dayNames = [1 => 'Пн', 2 => 'Вт', 3 => 'Ср', 4 => 'Чт', 5 => 'Пт', 6 => 'Сб', 7 => 'Вс'];
+    $dayNames = App\Models\WorkCenter::dayNames();
     $checkboxClass = 'rounded border-line-input bg-surface-card text-brand-orange focus:ring-brand';
 @endphp
 

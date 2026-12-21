@@ -8,7 +8,7 @@
     @php
         // Участки цеха (этап 10, дизайн §6): маршрутизация этапов заказов по участкам.
         // Сокращения дней — из номера ISO (1 — Пн … 7 — Вс); сплошной отрезок — «Пн–Пт».
-        $dayNames = [1 => 'Пн', 2 => 'Вт', 3 => 'Ср', 4 => 'Чт', 5 => 'Пт', 6 => 'Сб', 7 => 'Вс'];
+        $dayNames = App\Models\WorkCenter::dayNames();
         $daysLabel = function (array $days) use ($dayNames) {
             $sorted = array_values(array_filter(array_map('intval', $days), fn (int $day): bool => isset($dayNames[$day])));
             sort($sorted);

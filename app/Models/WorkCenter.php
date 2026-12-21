@@ -78,4 +78,15 @@ class WorkCenter extends Model
 
         return $days === [] ? [1, 2, 3, 4, 5] : array_values($days);
     }
+
+    /**
+     * The short labels of the ISO days for the screens (one place, both the
+     * list and the form use it).
+     *
+     * @return array<int, string>
+     */
+    public static function dayNames(): array
+    {
+        return [1 => 'Пн', 2 => 'Вт', 3 => 'Ср', 4 => 'Чт', 5 => 'Пт', 6 => 'Сб', 7 => 'Вс'];
+    }
 }

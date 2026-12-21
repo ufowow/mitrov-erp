@@ -246,4 +246,45 @@ class WorkCenterScreensTest extends TestCase
         $this->actAsMember($storekeeper, $tenant)->get('/work-centers')->assertForbidden();
         $this->assertSame(0, WorkCenter::query()->where('tenant_id', $tenant->id)->count());
     }
+
+    public function test_center_of_another_tenant_is_not_reachable(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        [, $otherTenant] = $this->createWorkspace();
+        $foreign = WorkCenter::query()->create(['tenant_id' => $otherTenant->id, 'name' => 'Чужой']);
+
+        $this->actAsMember($owner, $tenant)
+            ->patch("/work-centers/{$foreign->id}", ['name' => 'Взлом', 'workers_count' => 1, 'hours_per_day' => 8, 'working_days' => [1]])
+            ->assertNotFound();
+
+        $this->actAsMember($owner, $tenant)->delete("/work-centers/{$foreign->id}")->assertNotFound();
+        $this->actAsMember($owner, $tenant)->post("/work-centers/{$foreign->id}/members", ['members' => []])->assertNotFound();
+
+        $this->assertSame('Чужой', $foreign->fresh()->name);
+    }
+
+    public function test_center_is_deactivated_by_the_form_and_kept_without_the_key(): void
+    {
+        [$owner, $tenant] = $this->createWorkspace();
+        $center = WorkCenter::query()->create(['tenant_id' => $tenant->id, 'name' => 'Сварка']);
+
+        // Форма при снятом чекбоксе шлёт hidden 0 — участок выключен.
+        $this->actAsMember($owner, $tenant)
+            ->patch("/work-centers/{$center->id}", [
+                'name' => 'Сварка', 'workers_count' => 1, 'hours_per_day' => 8, 'working_days' => [1],
+                'is_active' => 0,
+            ])
+            ->assertRedirect(route('workcenters.index'));
+
+        $this->assertFalse($center->fresh()->is_active);
+
+        // PATCH без ключа (не из HTML-формы) активность не меняет.
+        $this->actAsMember($owner, $tenant)
+            ->patch("/work-centers/{$center->id}", [
+                'name' => 'Сварка', 'workers_count' => 1, 'hours_per_day' => 8, 'working_days' => [1],
+            ])
+            ->assertRedirect(route('workcenters.index'));
+
+        $this->assertFalse($center->fresh()->is_active);
+    }
 }
